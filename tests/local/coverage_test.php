@@ -408,4 +408,50 @@ final class coverage_test extends \advanced_testcase {
         $this->assertSame([(int) $d['a']->id], array_keys($termonly->courses));
         $this->assertSame(1, $termonly->units[$u1]->totals->missing);
     }
+
+    /**
+     * Checklist items mapped to items (with Evidence Reporter's Map items to competencies): listed under the item,
+     * never counted, and a checklist that isn't linked to the item is flagged and can be fixed.
+     */
+    public function test_checklists(): void {
+        global $DB;
+        $class = '\\report_evidencereporter\\local\\checklist_mappings';
+        if (!class_exists($class) || !$class::is_available()) {
+            $this->markTestSkipped('Needs Evidence Reporter and the Checklist activity.');
+        }
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $d = $this->setup_data();
+        $a = (int) $d['a']->id;
+        $u1 = (int) $d['u1']->get('id');
+        $checklist = $this->getDataGenerator()->create_module('checklist', ['course' => $a, 'name' => 'Observation']);
+        \core_competency\api::add_competency_to_course_module($checklist->cmid, $d['pe1']->get('id'));
+        $items = [];
+        foreach (['Sets up the layout', 'Checks the proof'] as $i => $text) {
+            $items[] = (int) $DB->insert_record('checklist_item', ['checklist' => $checklist->id, 'userid' => 0,
+                'displaytext' => $text, 'position' => $i + 1]);
+        }
+        $class::set_item((int) $checklist->cmid, $items[0], [(int) $d['pc11']->get('id')]);
+        $class::set_item((int) $checklist->cmid, $items[1], [(int) $d['pe1']->get('id')]);
+
+        $units = coverage::for_course($a);
+        $pc11 = $units[$u1]->nodes[$d['pc11']->get('id')];
+        $this->assertSame(1, $pc11->count, 'Checklist items never count; the checklist isn\'t linked.');
+        $this->assertSame(['Item 1'], $pc11->checklists[0]->items);
+        $this->assertFalse($pc11->checklists[0]->linked);
+        $this->assertCount(1, $pc11->fixes);
+        $this->assertTrue($pc11->fixes[0]->checklist);
+        $this->assertStringContainsString(
+            get_string('flag_notlinkedatchecklist', 'block_mappingtracker'),
+            display::block($a, $units)
+        );
+        $pe1 = $units[$u1]->nodes[$d['pe1']->get('id')];
+        $this->assertTrue($pe1->checklists[0]->linked);
+        $this->assertSame([], $pe1->fixes);
+
+        coverage::fix($a, (int) $d['pc11']->get('id'), (int) $checklist->cmid);
+        $pc11 = coverage::for_course($a)[$u1]->nodes[$d['pc11']->get('id')];
+        $this->assertSame([], $pc11->fixes);
+        $this->assertSame(2, $pc11->count, 'The linked checklist now counts, as an activity.');
+    }
 }

@@ -127,8 +127,11 @@ foreach ($units as $unit) {
 }
 foreach ($allnodes as $node) {
     foreach ($node->fixes as $fix) {
-        $what = $fix->cmid ? get_string($node->incourse ? 'fixwhatlink' : 'fixwhataddlink', 'block_mappingtracker', $fix->name)
-            : get_string('fixwhatadd', 'block_mappingtracker');
+        $what = $fix->cmid ? get_string(
+            (empty($fix->checklist) ? '' : 'checklist_') . ($node->incourse ? 'fixwhatlink' : 'fixwhataddlink'),
+            'block_mappingtracker',
+            $fix->name
+        ) : get_string('fixwhatadd', 'block_mappingtracker');
         $fixrows[] = [html_writer::link(
             new moodle_url($url, [], 'item-' . $node->competency->id),
             s(display::name($node))
@@ -209,7 +212,7 @@ foreach ($units as $unitid => $unit) {
             ) .
                 display::activities($other->activities, $other->counted), 'small text-muted mt-1 block_mappingtracker-elsewhere');
         }
-        $mapped .= display::questions($node);
+        $mapped .= display::questions($node) . display::checklists($node);
         if ($canfix) {
             foreach ($node->fixes as $fix) {
                 $mapped .= display::fix_button($courseid, $node, $fix);

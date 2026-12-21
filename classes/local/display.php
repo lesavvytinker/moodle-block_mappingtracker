@@ -166,7 +166,8 @@ class display {
                         new moodle_url($page, [], 'item-' . $node->competency->id),
                         shorten_text(self::name($node), 50)
                     ) . ' ' . html_writer::span(get_string(
-                        $node->fixes ? 'flag_notlinkedatquiz' : 'flag_notused',
+                        $node->fixes ? (empty($node->fixes[0]->checklist) ? 'flag_notlinkedatquiz' : 'flag_notlinkedatchecklist')
+                            : 'flag_notused',
                         'block_mappingtracker'
                     ), 'text-muted'));
                 }
@@ -209,6 +210,32 @@ class display {
             $items .= html_writer::tag('li', $name . $extra);
         }
         return $items ? html_writer::tag('ul', $items, ['class' => 'list-unstyled mb-0']) : '';
+    }
+
+    /**
+     * The checklist items mapped to an item (Evidence Reporter): supporting evidence, never counted on their own.
+     *
+     * @param \stdClass $node
+     * @return string
+     */
+    public static function checklists(\stdClass $node): string {
+        if (empty($node->checklists)) {
+            return '';
+        }
+        $items = '';
+        foreach ($node->checklists as $checklist) {
+            $label = $checklist->url ? html_writer::link($checklist->url, $checklist->name) : s($checklist->name);
+            $label .= ': ' . s(implode(', ', $checklist->items));
+            if (!$checklist->linked) {
+                $label .= ' ' . html_writer::span(
+                    get_string('flag_notlinkedatchecklist', 'block_mappingtracker'),
+                    'badge bg-danger'
+                );
+            }
+            $items .= html_writer::tag('li', $label);
+        }
+        return html_writer::div(get_string('checklistitems', 'block_mappingtracker'), 'small text-muted mt-1')
+            . html_writer::tag('ul', $items, ['class' => 'list-unstyled small mb-0']);
     }
 
     /**

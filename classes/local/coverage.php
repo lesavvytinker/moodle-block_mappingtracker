@@ -120,12 +120,14 @@ class coverage {
         $countcourses = array_fill_keys(array_map('intval', $countcourseids), true);
         $othercourses = [];
         $questions = self::question_overview($courseid);
+        $checklists = self::checklist_overview($courseid);
 
         foreach ($units as $unitid => $unit) {
             $totals = (object) ['items' => 0, 'met' => 0, 'under' => 0, 'missing' => 0, 'warnings' => 0];
             foreach ($unit->nodes as $id => $node) {
                 $node->incourse = isset($incourse[$id]);
                 self::add_questions($node, $questions[$id] ?? null, $courseid);
+                self::add_checklists($node, $checklists[$id] ?? [], $courseid);
                 $totals->warnings += count($node->fixes) + $node->unusedquestions;
                 [$node->target, $node->targetsource] = self::target_for($node, $targets);
                 $node->suggested = self::suggested_target($node->competency);
@@ -350,6 +352,71 @@ class coverage {
         // Mapped questions, but the item isn't one of the course's competencies: nothing can be linked to it yet.
         if (!$node->incourse && $node->questions && !$node->fixes) {
             $node->fixes[] = (object) ['cmid' => 0, 'name' => null, 'url' => null];
+        }
+    }
+
+    /**
+     * Checklist items mapped to competencies in the course (Evidence Reporter's Map items to competencies), by
+     * competency and checklist: the item labels, and whether the checklist is linked to the competency.
+     *
+     * @param int $courseid
+     * @return array competencyid => cmid => stdClass {items: string[], linked: bool}
+     */
+    public static function checklist_overview(int $courseid): array {
+        global $DB;
+        $class = '\\report_evidencereporter\\local\\checklist_mappings';
+        if (!class_exists($class) || !$DB->get_manager()->table_exists($class::TABLE) || !$class::is_available()) {
+            return [];
+        }
+        $competencyids = $DB->get_fieldset_sql(
+            "SELECT DISTINCT m.competencyid
+               FROM {" . $class::TABLE . "} m
+               JOIN {course_modules} cm ON cm.id = m.cmid
+              WHERE cm.course = ?",
+            [$courseid]
+        );
+        if (!$competencyids) {
+            return [];
+        }
+        $result = [];
+        foreach ($class::for_matrix($courseid, array_map('intval', $competencyids)) as $cmid => $bycomp) {
+            $linked = array_flip(array_map('intval', $DB->get_fieldset_select(
+                'competency_modulecomp',
+                'competencyid',
+                'cmid = ?',
+                [$cmid]
+            )));
+            foreach ($bycomp as $competencyid => $items) {
+                $result[$competencyid][$cmid] = (object) ['items' => $items, 'linked' => isset($linked[$competencyid])];
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * Give a node the checklists with items mapped to it, and a fix for each checklist that isn't linked to it.
+     * Checklist items never count towards a target; the checklist does once it's linked.
+     *
+     * @param \stdClass $node
+     * @param array $checklists cmid => stdClass From {@see checklist_overview()}
+     * @param int $courseid
+     */
+    private static function add_checklists(\stdClass $node, array $checklists, int $courseid): void {
+        $node->checklists = [];
+        foreach ($checklists as $cmid => $checklist) {
+            $activity = self::activity($courseid, (int) $cmid);
+            if (!$activity) {
+                continue;
+            }
+            $activity->items = $checklist->items;
+            $activity->linked = $checklist->linked;
+            $node->checklists[] = $activity;
+            if (!$checklist->linked) {
+                // Replaces the "add the item to the course" fix, which linking the checklist also does.
+                $node->fixes = array_values(array_filter($node->fixes, fn($f) => $f->cmid));
+                $node->fixes[] = (object) ['cmid' => (int) $cmid, 'name' => $activity->name, 'url' => $activity->url,
+                    'checklist' => true];
+            }
         }
     }
 
