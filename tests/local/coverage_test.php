@@ -469,10 +469,11 @@ final class coverage_test extends \advanced_testcase {
         $pe1id = (int) $d['pe1']->get('id');
         $node = fn() => coverage::for_course($a)[$u1]->nodes[$pe1id];
 
-        // PE1 asks for at least two; one visible task is mapped.
+        // Two tasks are mapped to PE1; a target of three.
+        coverage::set_target($pe1id, 3);
         $this->assertSame(coverage::UNDER, $node()->status);
         $this->assertTrue($node()->canconfirm);
-        $this->assertStringContainsString('give 2 separate opportunities', coverage::suggested_note($node()));
+        $this->assertStringContainsString('give 3 separate opportunities', coverage::suggested_note($node()));
         $this->assertFalse(coverage::confirm($a, $pe1id, '  '));
         $this->assertTrue(coverage::confirm($a, $pe1id, 'Task 1 has two layouts, done on separate days.'));
 
@@ -480,7 +481,7 @@ final class coverage_test extends \advanced_testcase {
         $this->assertSame(coverage::MET, $confirmed->status);
         $this->assertTrue($confirmed->confirmed);
         $this->assertSame('Task 1 has two layouts, done on separate days.', $confirmed->confirmation->note);
-        $this->assertStringContainsString('Confirmed: 1 of 2', display::badge($confirmed));
+        $this->assertStringContainsString('Confirmed: 2 of 3', display::badge($confirmed));
         $units = coverage::for_course($a);
         $met = array_filter($units[$u1]->nodes, fn($n) => $n->status === coverage::MET);
         $this->assertSame(count($met), $units[$u1]->totals->met);
@@ -490,7 +491,7 @@ final class coverage_test extends \advanced_testcase {
         $this->assertNotEmpty(array_filter($rows, fn($r) => str_contains((string) end($r), 'Task 1 has two layouts')));
 
         // A new target means checking again.
-        coverage::set_target($pe1id, 3);
+        coverage::set_target($pe1id, 4);
         $stale = $node();
         $this->assertSame(coverage::UNDER, $stale->status);
         $this->assertFalse($stale->confirmed);
