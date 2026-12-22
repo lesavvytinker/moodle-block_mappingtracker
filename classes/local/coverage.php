@@ -29,6 +29,8 @@ namespace block_mappingtracker\local;
 class coverage {
     /** Targets table. */
     public const TABLE = 'block_mappingtracker_target';
+    /** Items confirmed as covered although below target. */
+    public const CONFIRMED = 'block_mappingtracker_conf';
 
     /** Status: target met. */
     public const MET = 'met';
@@ -121,6 +123,8 @@ class coverage {
         $othercourses = [];
         $questions = self::question_overview($courseid);
         $checklists = self::checklist_overview($courseid);
+        $confirmations = $DB->get_records(self::CONFIRMED, ['courseid' => $courseid], '', '*');
+        $confirmations = array_column(array_values($confirmations), null, 'competencyid');
 
         foreach ($units as $unitid => $unit) {
             $totals = (object) ['items' => 0, 'met' => 0, 'under' => 0, 'missing' => 0, 'warnings' => 0];
@@ -165,6 +169,7 @@ class coverage {
                         'activities' => $activities];
                 }
                 $node->status = self::status($node->count, $node->target);
+                self::apply_confirmation($node, $confirmations[$id] ?? null);
                 if ($node->status !== self::NOTARGET) {
                     $totals->items++;
                     $totals->{$node->status}++;
@@ -229,15 +234,16 @@ class coverage {
                 $result->units[$unitid]->courses[] = (int) $course->id;
                 $result->units[$unitid]->warnings += $unit->totals->warnings;
                 foreach ($unit->nodes as $id => $node) {
-                    $combined[$unitid][$id] ??= ['target' => $node->target, 'count' => 0];
+                    $combined[$unitid][$id] ??= ['target' => $node->target, 'count' => 0, 'confirmed' => false];
                     $combined[$unitid][$id]['count'] += $node->count;
+                    $combined[$unitid][$id]['confirmed'] = $combined[$unitid][$id]['confirmed'] || $node->confirmed;
                 }
             }
         }
         foreach ($result->units as $unitid => $unit) {
             $totals = (object) ['items' => 0, 'met' => 0, 'under' => 0, 'missing' => 0, 'warnings' => $unit->warnings];
             foreach ($combined[$unitid] as $item) {
-                $status = self::status($item['count'], $item['target']);
+                $status = $item['confirmed'] ? self::MET : self::status($item['count'], $item['target']);
                 if ($status !== self::NOTARGET) {
                     $totals->items++;
                     $totals->$status++;
@@ -503,7 +509,10 @@ class coverage {
             // Parents with nothing mapped to them and no target of their own are headings.
             $row[] = ($node->children && !$node->count && $node->target === null) ? '' : $node->count;
             $row[] = $node->target ?? '';
-            $row[] = $node->status === self::NOTARGET ? '' : $str('status_' . $node->status);
+            $row[] = $node->status === self::NOTARGET ? '' : ($node->confirmed
+                ? $str('status_confirmed') . ': ' . $node->confirmation->note . ' (' . $node->confirmation->by . ', '
+                    . userdate($node->confirmation->time, get_string('strftimedate', 'langconfig')) . ')'
+                : $str('status_' . $node->status));
             $rows[] = $row;
         }
         return [$columns, $rows];
@@ -613,6 +622,172 @@ class coverage {
             )));
         }
         return $ids;
+    }
+
+    /**
+     * What's mapped to an item in a course, as a fingerprint: the course's own activities that count, the checklist
+     * items, the questions and the target. A confirmation holds only while this stays the same (other courses'
+     * activities are left out, as whether they count depends on the page and the block's settings).
+     *
+     * @param \stdClass $node After counting
+     * @return string SHA-1
+     */
+    public static function fingerprint(\stdClass $node): string {
+        $activities = [];
+        foreach ($node->activities as $activity) {
+            if ($activity->counted) {
+                $activities[] = (int) $activity->cmid;
+            }
+        }
+        sort($activities);
+        $checklists = [];
+        foreach ($node->checklists as $checklist) {
+            $items = array_values($checklist->items);
+            sort($items);
+            $checklists[(int) $checklist->cmid] = $items;
+        }
+        ksort($checklists);
+        $questions = array_map(fn($q) => $q->name, $node->questions);
+        sort($questions);
+        return sha1(json_encode([$activities, $checklists, $questions, (int) $node->target]));
+    }
+
+    /**
+     * Apply an item's confirmation: below target but confirmed, with the mapping unchanged since, counts as met. A
+     * confirmation made before the mapping (or target) changed is shown as needing another look.
+     *
+     * @param \stdClass $node
+     * @param \stdClass|null $confirmation
+     */
+    private static function apply_confirmation(\stdClass $node, ?\stdClass $confirmation): void {
+        $node->confirmed = false;
+        $node->confirmation = null;
+        $node->confirmationstale = false;
+        $node->canconfirm = $node->status === self::UNDER;
+        if (!$confirmation) {
+            return;
+        }
+        $user = \core_user::get_user((int) $confirmation->usermodified);
+        $node->confirmation = (object) [
+            'note' => (string) $confirmation->note,
+            'by' => $user ? fullname($user) : '',
+            'userid' => (int) $confirmation->usermodified,
+            'time' => (int) $confirmation->timecreated,
+            'target' => (int) $confirmation->target,
+        ];
+        if ($node->status === self::MET) {
+            // Met without it now: nothing to confirm.
+            $node->confirmation = null;
+            return;
+        }
+        if ($node->status === self::UNDER && $confirmation->fingerprint === self::fingerprint($node)) {
+            $node->confirmed = true;
+            $node->status = self::MET;
+            return;
+        }
+        $node->confirmationstale = true;
+    }
+
+    /**
+     * Confirm that an item is covered in a course although fewer activities are mapped than its target, with why.
+     *
+     * @param int $courseid
+     * @param int $competencyid
+     * @param string $note
+     * @return bool False when the item isn't below target in the course
+     */
+    public static function confirm(int $courseid, int $competencyid, string $note): bool {
+        global $DB, $USER;
+        $node = self::find_node($courseid, $competencyid);
+        if (!$node || !$node->canconfirm || trim($note) === '') {
+            return false;
+        }
+        $DB->delete_records(self::CONFIRMED, ['courseid' => $courseid, 'competencyid' => $competencyid]);
+        $DB->insert_record(self::CONFIRMED, (object) ['courseid' => $courseid, 'competencyid' => $competencyid,
+            'note' => trim($note), 'fingerprint' => self::fingerprint($node), 'target' => (int) $node->target,
+            'usermodified' => (int) $USER->id, 'timecreated' => time()]);
+        return true;
+    }
+
+    /**
+     * Take a confirmation away.
+     *
+     * @param int $courseid
+     * @param int $competencyid
+     */
+    public static function unconfirm(int $courseid, int $competencyid): void {
+        global $DB;
+        $DB->delete_records(self::CONFIRMED, ['courseid' => $courseid, 'competencyid' => $competencyid]);
+    }
+
+    /**
+     * The current confirmation of an item in a course, if it still holds (for Evidence Reporter's mapping matrix).
+     *
+     * @param int $courseid
+     * @return \stdClass[] competencyid => note, by, time
+     */
+    public static function confirmations(int $courseid): array {
+        $result = [];
+        foreach (self::units_as_viewed($courseid) as $unit) {
+            foreach ($unit->nodes as $id => $node) {
+                if ($node->confirmed) {
+                    $result[(int) $id] = $node->confirmation;
+                }
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * An item's row in a course's coverage, with what's mapped and its status.
+     *
+     * @param int $courseid
+     * @param int $competencyid
+     * @return \stdClass|null
+     */
+    public static function find_node(int $courseid, int $competencyid): ?\stdClass {
+        foreach (self::units_as_viewed($courseid) as $unit) {
+            if (isset($unit->nodes[$competencyid])) {
+                return $unit->nodes[$competencyid];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A course's coverage as its mapping page shows it, with the block's counted courses and search categories.
+     *
+     * @param int $courseid
+     * @return \stdClass[]
+     */
+    public static function units_as_viewed(int $courseid): array {
+        if (!\core_competency\api::is_enabled()) {
+            return [];
+        }
+        $config = self::block_config($courseid);
+        return self::for_course(
+            $courseid,
+            self::counted_courses($courseid, $config),
+            self::search_categories($courseid, $config)
+        );
+    }
+
+    /**
+     * The note offered when confirming: what's mapped.
+     *
+     * @param \stdClass $node
+     * @return string
+     */
+    public static function suggested_note(\stdClass $node): string {
+        $parts = [];
+        foreach ($node->checklists as $checklist) {
+            $parts[] = $checklist->name . ': ' . implode(', ', $checklist->items);
+        }
+        $activities = array_map(fn($a) => $a->name, array_filter($node->activities, fn($a) => $a->counted));
+        return get_string('confirmnote_suggested', 'block_mappingtracker', (object) [
+            'target' => (int) $node->target,
+            'what' => implode('; ', $parts ?: $activities),
+        ]);
     }
 
     /**

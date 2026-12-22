@@ -454,4 +454,58 @@ final class coverage_test extends \advanced_testcase {
         $this->assertSame([], $pc11->fixes);
         $this->assertSame(2, $pc11->count, 'The linked checklist now counts, as an activity.');
     }
+
+    /**
+     * Confirming an item below target as covered: it counts as met (in the course, its totals and the category),
+     * with the note, who and when; a change of target or mapping makes it need confirming again; it can be removed;
+     * an item that's met, or has nothing mapped, can't be confirmed.
+     */
+    public function test_confirm(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $d = $this->setup_data();
+        $a = (int) $d['a']->id;
+        $u1 = (int) $d['u1']->get('id');
+        $pe1id = (int) $d['pe1']->get('id');
+        $node = fn() => coverage::for_course($a)[$u1]->nodes[$pe1id];
+
+        // PE1 asks for at least two; one visible task is mapped.
+        $this->assertSame(coverage::UNDER, $node()->status);
+        $this->assertTrue($node()->canconfirm);
+        $this->assertStringContainsString('give 2 separate opportunities', coverage::suggested_note($node()));
+        $this->assertFalse(coverage::confirm($a, $pe1id, '  '));
+        $this->assertTrue(coverage::confirm($a, $pe1id, 'Task 1 has two layouts, done on separate days.'));
+
+        $confirmed = $node();
+        $this->assertSame(coverage::MET, $confirmed->status);
+        $this->assertTrue($confirmed->confirmed);
+        $this->assertSame('Task 1 has two layouts, done on separate days.', $confirmed->confirmation->note);
+        $this->assertStringContainsString('Confirmed: 1 of 2', display::badge($confirmed));
+        $units = coverage::for_course($a);
+        $met = array_filter($units[$u1]->nodes, fn($n) => $n->status === coverage::MET);
+        $this->assertSame(count($met), $units[$u1]->totals->met);
+        $this->assertArrayHasKey($pe1id, $met);
+        $this->assertArrayHasKey($pe1id, coverage::confirmations($a));
+        [, $rows] = coverage::matrix($units[$u1], $d['a']);
+        $this->assertNotEmpty(array_filter($rows, fn($r) => str_contains((string) end($r), 'Task 1 has two layouts')));
+
+        // A new target means checking again.
+        coverage::set_target($pe1id, 3);
+        $stale = $node();
+        $this->assertSame(coverage::UNDER, $stale->status);
+        $this->assertFalse($stale->confirmed);
+        $this->assertTrue($stale->confirmationstale);
+        $this->assertArrayNotHasKey($pe1id, coverage::confirmations($a));
+        $this->assertTrue(coverage::confirm($a, $pe1id, 'Three layouts in Task 1.'));
+        $this->assertTrue($node()->confirmed);
+
+        // Removed.
+        coverage::unconfirm($a, $pe1id);
+        $this->assertSame(coverage::UNDER, $node()->status);
+        $this->assertNull($node()->confirmation);
+
+        // Met or nothing mapped: nothing to confirm.
+        $this->assertFalse(coverage::confirm($a, (int) $d['pc11']->get('id'), 'Met already'));
+        $this->assertFalse(coverage::confirm($a, (int) $d['pc21']->get('id') + 1000, 'No such item'));
+    }
 }

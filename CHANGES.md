@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 (2026-12-23)
+- **Confirm covered.** An item below its target (e.g. PE1 "on at least 3 occasions" with one checklist whose items 18,
+  19 and 20 are the three occasions) can be confirmed as covered, with a note on why (suggested from what's mapped).
+  It then counts as met, in green marked Confirmed, with who and when, in the course, its totals, the block, the
+  category view and the CSV/Excel export. If the mapping (the course's activities, checklist items or questions) or
+  the target changes, the confirmation stops counting and the item asks to be checked and confirmed again. It can be
+  removed. New capability block/mappingtracker:confirm (editing teachers and managers, in the course).
+- Evidence Reporter (0.75.0) shows confirmations in its mapping matrix and the unit's audit pack.
+
 ## 0.4.0 (2026-11-26)
 - Mapped questions now also come from **Question Bank Competency Mapping** (`qbank_comp_ext`, on the Moodle
   Marketplace), as well as Question competencies. Either or both can be installed. A question mapped on any version

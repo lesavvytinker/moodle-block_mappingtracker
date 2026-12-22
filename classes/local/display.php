@@ -45,11 +45,69 @@ class display {
         ];
         $text = $node->status === coverage::NOTARGET ? (string) $node->count
             : get_string('countoftarget', 'block_mappingtracker', ['count' => $node->count, 'target' => $node->target]);
+        if (!empty($node->confirmed)) {
+            $text = get_string('confirmedbadge', 'block_mappingtracker', $text);
+        }
         return html_writer::span(
             $text,
             'badge ' . $classes[$node->status] . ' block_mappingtracker-badge',
-            ['title' => get_string('status_' . $node->status, 'block_mappingtracker')]
+            ['title' => get_string(
+                !empty($node->confirmed) ? 'status_confirmed' : 'status_' . $node->status,
+                'block_mappingtracker'
+            )]
         );
+    }
+
+    /**
+     * An item's confirmation: who confirmed it's covered and why, or a form to confirm it when it's below target.
+     *
+     * @param int $courseid
+     * @param \moodle_url $url The mapping page
+     * @param \stdClass $node
+     * @param bool $canconfirm
+     * @return string
+     */
+    public static function confirmation(int $courseid, \moodle_url $url, \stdClass $node, bool $canconfirm): string {
+        $id = (int) $node->competency->id;
+        $hidden = fn(string $action) => html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey',
+            'value' => sesskey()]) . html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action',
+            'value' => $action]) . html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'competencyid',
+            'value' => $id]);
+        $html = '';
+        if ($node->confirmation) {
+            $who = get_string('confirmedby', 'block_mappingtracker', (object) ['by' => $node->confirmation->by,
+                'date' => userdate($node->confirmation->time, get_string('strftimedate', 'langconfig'))]);
+            $html .= html_writer::div(
+                html_writer::tag('strong', $node->confirmationstale ? get_string('confirmstale', 'block_mappingtracker')
+                    : $who) . ($node->confirmationstale ? html_writer::div($who) : '')
+                    . html_writer::div(s($node->confirmation->note), 'fst-italic'),
+                'small mt-2 block_mappingtracker-confirmation ' . ($node->confirmationstale ? 'text-danger' : '')
+            );
+            if ($canconfirm) {
+                $html .= html_writer::tag(
+                    'form',
+                    $hidden('unconfirm') . html_writer::empty_tag('input', ['type' => 'submit',
+                    'value' => get_string('confirmremove', 'block_mappingtracker'), 'class' => 'btn btn-sm btn-link p-0']),
+                    ['method' => 'post', 'action' => $url->out(false)]
+                );
+            }
+        }
+        if ($canconfirm && $node->canconfirm && !$node->confirmed) {
+            $noteid = 'confirmnote-' . $id;
+            $form = $hidden('confirm')
+                . html_writer::label(get_string('confirmnote', 'block_mappingtracker'), $noteid, false, ['class' => 'small'])
+                . html_writer::tag('textarea', s(coverage::suggested_note($node)), ['name' => 'note', 'id' => $noteid,
+                    'rows' => 3, 'class' => 'form-control form-control-sm mb-1', 'required' => 'required'])
+                . html_writer::empty_tag('input', ['type' => 'submit',
+                    'value' => get_string('confirmbutton', 'block_mappingtracker'), 'class' => 'btn btn-sm btn-success']);
+            $html .= html_writer::tag(
+                'details',
+                html_writer::tag('summary', get_string('confirmsummary', 'block_mappingtracker'), ['class' => 'small'])
+                    . html_writer::tag('form', $form, ['method' => 'post', 'action' => $url->out(false), 'class' => 'mt-1']),
+                ['class' => 'mt-2 block_mappingtracker-confirm']
+            );
+        }
+        return $html;
     }
 
     /**

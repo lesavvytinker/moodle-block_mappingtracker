@@ -36,6 +36,7 @@ $context = context_course::instance($courseid);
 require_capability('block/mappingtracker:view', $context);
 $cansettargets = has_capability('block/mappingtracker:settargets', context_system::instance());
 $canfix = has_capability('moodle/competency:coursecompetencymanage', $context);
+$canconfirm = has_capability('block/mappingtracker:confirm', $context);
 
 $url = new moodle_url('/blocks/mappingtracker/view.php', ['courseid' => $courseid]);
 $PAGE->set_url($url);
@@ -76,10 +77,28 @@ if ($action === 'fix' && $canfix && confirm_sesskey()) {
     );
 }
 
+if (in_array($action, ['confirm', 'unconfirm'], true) && $canconfirm && confirm_sesskey()) {
+    $competencyid = required_param('competencyid', PARAM_INT);
+    if ($action === 'confirm') {
+        $done = coverage::confirm($courseid, $competencyid, required_param('note', PARAM_TEXT));
+        $message = get_string($done ? 'confirmsaved' : 'confirmnotsaved', 'block_mappingtracker');
+    } else {
+        coverage::unconfirm($courseid, $competencyid);
+        $done = true;
+        $message = get_string('confirmremoved', 'block_mappingtracker');
+    }
+    redirect(
+        new moodle_url($url, [], 'item-' . $competencyid),
+        $message,
+        null,
+        $done ? \core\output\notification::NOTIFY_SUCCESS : \core\output\notification::NOTIFY_ERROR
+    );
+}
+
 $config = coverage::block_config($courseid);
 $countcourses = coverage::counted_courses($courseid, $config);
 $searchcategories = coverage::search_categories($courseid, $config);
-$units = \core_competency\api::is_enabled() ? coverage::for_course($courseid, $countcourses, $searchcategories) : [];
+$units = coverage::units_as_viewed($courseid);
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('mapping', 'block_mappingtracker'));
@@ -249,6 +268,7 @@ foreach ($units as $unitid => $unit) {
         } else {
             $targetcell = '';
         }
+        $targetcell .= display::confirmation($courseid, $url, $node, $canconfirm);
         // Parents with nothing mapped to them directly and no target of their own just summarise their children.
         $badge = (!$leaf && !$node->count && $node->status === coverage::NOTARGET) ? '' : display::badge($node);
 

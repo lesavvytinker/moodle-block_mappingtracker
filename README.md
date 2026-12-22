@@ -65,6 +65,15 @@ An item's target is, in order:
 3. **The default** for items with nothing below them (setting *Default target*, 1). Parents (units, elements)
    summarise their children instead, unless a manager gives them a target.
 
+### Confirming an item is covered
+
+Sometimes fewer activities are mapped than the target, but the item is still covered: one observation checklist whose
+items 18, 19 and 20 are the "three occasions" PE1 asks for. On the full mapping page, **Confirm it's covered** under the
+target lets someone with `block/mappingtracker:confirm` (editing teachers and managers, in the course) say why. The item
+then counts as met and shows **Confirmed** in green, with who and when, everywhere the tracker reports it, including the
+export. If the course's activities, checklist items or questions mapped to it, or its target, change, the confirmation
+stops counting until someone checks and confirms again.
+
 ## Other courses
 
 Moodle doesn't know which courses make up a qualification, only which courses link which competencies. In the block's
