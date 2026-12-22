@@ -7,7 +7,7 @@
   category view and the CSV/Excel export. If the mapping (the course's activities, checklist items or questions) or
   the target changes, the confirmation stops counting and the item asks to be checked and confirmed again. It can be
   removed. New capability block/mappingtracker:confirm (editing teachers and managers, in the course).
-- Evidence Reporter (0.75.0) shows confirmations in its mapping matrix and the unit's audit pack.
+- Evidence Reporter (0.78.0) shows confirmations in its mapping matrix and the unit's audit pack.
 
 ## 0.4.0 (2026-11-26)
 - Mapped questions now also come from **Question Bank Competency Mapping** (`qbank_comp_ext`, on the Moodle
