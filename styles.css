@@ -39,7 +39,7 @@
 
 /* Tables whose headings stay on screen: the heading row when scrolling down, the first column when scrolling across. */
 .block_mappingtracker-sticky {
-    max-height: max(16rem, calc(100vh - 9rem));
+    max-height: calc(100vh - 9rem);
     overflow: auto;
     isolation: isolate;
     margin-bottom: 1rem;
@@ -75,6 +75,12 @@
     background-color: #fff;
     background-image: linear-gradient(var(--bs-table-bg, transparent), var(--bs-table-bg, transparent));
     border-right: 2px solid #adb5bd;
+}
+
+@media (max-height: 25rem) {
+    .block_mappingtracker-sticky {
+        max-height: 16rem;
+    }
 }
 
 @media (max-width: 767.98px) {
