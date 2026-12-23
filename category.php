@@ -114,7 +114,7 @@ foreach ($data->units as $unit) {
         $t->warnings ? html_writer::span('⚠ ' . $t->warnings, 'text-warning fw-bold font-weight-bold') : '',
     ];
 }
-echo html_writer::table($table);
+echo \block_mappingtracker\output\sticky_table::render($table);
 
 // Courses: each one's own coverage.
 echo $OUTPUT->heading($str('categorycourses'), 3, 'mt-5');
@@ -151,6 +151,6 @@ foreach ($data->courses as $courseid => $c) {
         $first = false;
     }
 }
-echo html_writer::table($table);
+echo \block_mappingtracker\output\sticky_table::render($table);
 echo $OUTPUT->download_dataformat_selector($str('categoryexport'), $url, 'dataformat');
 echo $OUTPUT->footer();

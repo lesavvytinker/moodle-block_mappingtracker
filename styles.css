@@ -36,3 +36,65 @@
     min-width: 16rem;
     width: 32%;
 }
+
+/* Tables whose headings stay on screen: the heading row when scrolling down, the first column when scrolling across. */
+.block_mappingtracker-sticky {
+    max-height: max(16rem, calc(100vh - 9rem));
+    overflow: auto;
+    isolation: isolate;
+    margin-bottom: 1rem;
+}
+
+.block_mappingtracker-sticky > table {
+    margin-bottom: 0;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.block_mappingtracker-sticky > table > thead {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+}
+
+.block_mappingtracker-sticky > table > thead > tr > * {
+    background-color: #fff;
+    border-bottom: 2px solid #adb5bd;
+}
+
+.block_mappingtracker-sticky > table > tbody > tr > * {
+    border-bottom: 1px solid #dee2e6;
+}
+
+.block_mappingtracker-sticky > table > thead > tr:first-child > :first-child,
+.block_mappingtracker-sticky > table > tbody > tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    /* Opaque, with the row's own colour on top, so nothing shows through. */
+    background-color: #fff;
+    background-image: linear-gradient(var(--bs-table-bg, transparent), var(--bs-table-bg, transparent));
+    border-right: 2px solid #adb5bd;
+}
+
+@media (max-width: 767.98px) {
+    .block_mappingtracker-sticky > table > thead > tr:first-child > :first-child,
+    .block_mappingtracker-sticky > table > tbody > tr > :first-child {
+        min-width: 7rem;
+        max-width: 42vw;
+        overflow-wrap: break-word;
+    }
+}
+
+@media print {
+    .block_mappingtracker-sticky {
+        max-height: none;
+        overflow: visible;
+    }
+
+    .block_mappingtracker-sticky > table > thead,
+    .block_mappingtracker-sticky > table > thead > tr > *,
+    .block_mappingtracker-sticky > table > tbody > tr > * {
+        position: static !important; /* stylelint-disable-line declaration-no-important */
+    }
+}

@@ -138,6 +138,7 @@ $string['status_notarget'] = 'No target';
 $string['status_under'] = 'Below target';
 $string['suggesttargets'] = 'Suggest targets from wording';
 $string['suggesttargets_desc'] = 'When an item says "at least two" (or any number), make that its target unless a manager has set one.';
+$string['tablescroll'] = 'Table. Scroll to see all of it; its headings stay on screen.';
 $string['target'] = 'Target';
 $string['targetdefault'] = 'Default';
 $string['targetfor'] = 'Target for {$a}';

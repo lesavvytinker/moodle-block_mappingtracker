@@ -277,7 +277,7 @@ foreach ($units as $unitid => $unit) {
         $row->attributes['class'] = 'block_mappingtracker-' . $node->status;
         $table->data[] = $row;
     }
-    echo html_writer::table($table);
+    echo \block_mappingtracker\output\sticky_table::render($table);
     echo html_writer::end_div();
 }
 
@@ -301,7 +301,7 @@ if ($outside) {
         $row->id = 'item-' . $id;
         $table->data[] = $row;
     }
-    echo html_writer::table($table);
+    echo \block_mappingtracker\output\sticky_table::render($table);
     echo html_writer::end_div();
 }
 

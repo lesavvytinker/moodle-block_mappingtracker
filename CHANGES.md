@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 (2026-12-23)
+- Table headings stay on screen on the mapping page and the category view: the heading row when scrolling down, the first
+  column when scrolling across.
+
 ## 0.6.0 (2026-12-23)
 - **Confirm covered.** An item below its target (e.g. PE1 "on at least 3 occasions" with one checklist whose items 18,
   19 and 20 are the three occasions) can be confirmed as covered, with a note on why (suggested from what's mapped).
