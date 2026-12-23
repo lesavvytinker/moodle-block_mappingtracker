@@ -50,6 +50,10 @@ class coverage {
     private const NUMBERS = ['one' => 1, 'two' => 2, 'three' => 3, 'four' => 4, 'five' => 5, 'six' => 6, 'seven' => 7,
         'eight' => 8, 'nine' => 9, 'ten' => 10];
 
+    /** What follows the number when it's a length of time, e.g. "at least 100 hours", "at least 120 supervised hours". */
+    private const DURATION = '(?:\s+or\s+more)?[\s-]+(?:(?:full|working|consecutive|cumulative|supervised|nominal|contact|'
+        . 'work|workplace|placement)\s+)?(?:minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?)\b';
+
     /**
      * The coverage of every unit the course delivers.
      *
@@ -784,7 +788,10 @@ class coverage {
             $parts[] = $checklist->name . ': ' . implode(', ', $checklist->items);
         }
         $activities = array_map(fn($a) => $a->name, array_filter($node->activities, fn($a) => $a->counted));
-        return get_string('confirmnote_suggested', 'block_mappingtracker', (object) [
+        // One activity "gives"; several activities, or several checklist items, "give".
+        $things = $parts ? array_sum(array_map(fn($c) => count($c->items), $node->checklists)) : count($activities);
+        $string = $things === 1 ? 'confirmnote_suggestedone' : 'confirmnote_suggested';
+        return get_string($string, 'block_mappingtracker', (object) [
             'target' => (int) $node->target,
             'what' => implode('; ', $parts ?: $activities),
         ]);
@@ -817,14 +824,21 @@ class coverage {
     }
 
     /**
-     * The number an item's wording asks for, e.g. "at least two layouts" => 2.
+     * The number of opportunities an item's wording asks for, e.g. "at least two layouts" => 2. A length of time ("at
+     * least 100 hours of work") isn't a number of opportunities, so it's passed over.
      *
      * @param \stdClass $competency
      * @return int|null
      */
     public static function suggested_target(\stdClass $competency): ?int {
-        $text = $competency->shortname . ' ' . strip_tags((string) $competency->description);
-        if (!preg_match('/\bat\s+least\s+(\d+|' . implode('|', array_keys(self::NUMBERS)) . ')\b/i', $text, $m)) {
+        $description = html_entity_decode(strip_tags((string) $competency->description), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $shortname = (string) $competency->shortname;
+        if (trim($description) !== '') {
+            // A short name can be cut off straight after the number ("at least 100…"): the description has the rest.
+            $shortname = preg_replace('/\bat\s+least\s+\w+\s*(?:…|\.\.\.)\s*$/iu', '', $shortname) ?? $shortname;
+        }
+        $pattern = '/\bat\s+least\s+(\d+|' . implode('|', array_keys(self::NUMBERS)) . ')\b(?!' . self::DURATION . ')/iu';
+        if (!preg_match($pattern, $shortname . ' ' . $description, $m)) {
             return null;
         }
         $n = is_numeric($m[1]) ? (int) $m[1] : self::NUMBERS[strtolower($m[1])];

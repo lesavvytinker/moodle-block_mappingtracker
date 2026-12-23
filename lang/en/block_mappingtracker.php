@@ -51,6 +51,7 @@ $string['confirmedbadge'] = 'Confirmed: {$a}';
 $string['confirmedby'] = 'Confirmed covered by {$a->by} on {$a->date}';
 $string['confirmnote'] = 'Why it is covered';
 $string['confirmnote_suggested'] = '{$a->what} give {$a->target} separate opportunities.';
+$string['confirmnote_suggestedone'] = '{$a->what} gives {$a->target} separate opportunities.';
 $string['confirmnotsaved'] = 'Not confirmed: the item isn\'t below its target here, or the note is empty.';
 $string['confirmremove'] = 'Remove confirmation';
 $string['confirmremoved'] = 'Confirmation removed.';

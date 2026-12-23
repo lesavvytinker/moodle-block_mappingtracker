@@ -184,6 +184,22 @@ final class coverage_test extends \advanced_testcase {
         $this->assertSame(1, $s('research at least one or more new ways'));
         $this->assertNull($s('Evidence must be provided at least once'));
         $this->assertNull($s('Evaluate design brief specifications'));
+
+        // A length of time isn't a number of opportunities.
+        $this->assertNull($s('a period of at least 100 hours of work within a workplace'));
+        $this->assertNull($s('at least 120 supervised hours'));
+        $this->assertNull($s('at least two weeks of practice'));
+        $this->assertNull($s('at least a 30-minute session, or at least 30-minute blocks'));
+        $this->assertSame(3, $s('over at least 100 hours, with at least three people'));
+        $this->assertSame(3, $s('at least 3 daily routines'));
+        $this->assertSame(2, $s('on at least two separate days'));
+
+        // A short name cut off after the number: the description says what it's a number of.
+        $cut = fn(string $description) => coverage::suggested_target((object) ['shortname' => 'PE4 work for at least 100…',
+            'description' => $description]);
+        $this->assertNull($cut('<p>PE4: work for at least 100&nbsp;hours in a workplace.</p>'));
+        $this->assertSame(100, $cut('<p>PE4: work for at least 100 people.</p>'));
+        $this->assertSame(100, $cut(''));
     }
 
     /**
@@ -474,6 +490,10 @@ final class coverage_test extends \advanced_testcase {
         $this->assertSame(coverage::UNDER, $node()->status);
         $this->assertTrue($node()->canconfirm);
         $this->assertStringContainsString('give 3 separate opportunities', coverage::suggested_note($node()));
+        $one = clone $node();
+        $one->checklists = [];
+        $one->activities = array_slice(array_filter($one->activities, fn($activity) => $activity->counted), 0, 1);
+        $this->assertStringContainsString('gives 3 separate opportunities', coverage::suggested_note($one));
         $this->assertFalse(coverage::confirm($a, $pe1id, '  '));
         $this->assertTrue(coverage::confirm($a, $pe1id, 'Task 1 has two layouts, done on separate days.'));
 

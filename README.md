@@ -61,7 +61,8 @@ An item's target is, in order:
 
 1. **Set by a manager** on the full mapping page (capability `block/mappingtracker:settargets`, Manager by default).
    A target belongs to the item, so it applies wherever the unit is delivered. *Reset* goes back to 2 or 3.
-2. **From its wording**: "at least two layouts" gives 2 (setting *Suggest targets from wording*).
+2. **From its wording**: "at least two layouts" gives 2 (setting *Suggest targets from wording*). A length of time,
+   such as "at least 100 hours", isn't a number of activities, so it's passed over.
 3. **The default** for items with nothing below them (setting *Default target*, 1). Parents (units, elements)
    summarise their children instead, unless a manager gives them a target.
 

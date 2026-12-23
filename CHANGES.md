@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2 (2026-12-24)
+- A length of time in an item's wording is no longer read as a target: "at least 100 hours of work" gave a target of
+  100 activities. The item now gets the default target, unless a manager sets one. "At least 3 occasions" still gives 3.
+- The suggested note for Confirm it's covered reads "gives" when one activity is mapped.
+
 ## 0.6.1 (2026-12-23)
 - Table headings stay on screen on the mapping page and the category view: the heading row when scrolling down, the first
   column when scrolling across.
