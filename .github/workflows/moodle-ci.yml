@@ -79,6 +79,17 @@ jobs:
       - name: Add Question Bank Competency Mapping (qbank_comp_ext), for the question tests
         run: moodle-plugin-ci add-plugin --branch master engfeda-ui/moodle-qbank_comp_ext
 
+      - name: Allow access to Evidence Reporter while its repository is private
+        env:
+          EVIDENCE_REPORTER_TOKEN: ${{ secrets.EVIDENCE_REPORTER_TOKEN }}
+        run: |
+          if [ -n "$EVIDENCE_REPORTER_TOKEN" ]; then
+            repo=github.com/lesavvytinker/moodle-report_evidencereporter
+            git config --global "url.https://x-access-token:${EVIDENCE_REPORTER_TOKEN}@${repo}.insteadOf" "https://${repo}"
+          else
+            echo "No EVIDENCE_REPORTER_TOKEN secret: using the public repository."
+          fi
+
       - name: Add Checklist and Evidence Reporter, for the checklist item tests
         run: |
           moodle-plugin-ci add-plugin davosmith/moodle-checklist
