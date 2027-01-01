@@ -178,14 +178,15 @@ class display {
     }
 
     /**
-     * An item in full, shown on its own: for a sub-point, its parent's wording goes on a line below.
+     * An item in full, shown on its own: for a sub-point, its parent's wording goes on a line below. A parent
+     * refers to its sub-points.
      *
      * @param \stdClass $node
      * @return string HTML
      */
     public static function wording(\stdClass $node): string {
         $parts = wording::parts($node->competency, \context_system::instance());
-        return s($parts->main)
+        return s($parts->points ? $parts->lead . ' ' . get_string('seesubpoints', 'block_mappingtracker') : $parts->main)
             . ($parts->parent === '' ? '' : html_writer::span(s($parts->parent), 'd-block small text-muted'));
     }
 
@@ -234,15 +235,20 @@ class display {
                     get_string('andmore', 'block_mappingtracker', count($gaps) - self::BLOCK_GAPS)
                 ), ['class' => 'small']);
             }
-            // Items with questions to sort out, even when their targets are met.
+            // Parents mapped by mistake, and items with questions to sort out, even when their targets are met.
             foreach ($unit->nodes as $node) {
+                if ($node->parentplaces) {
+                    $items .= html_writer::tag('li', html_writer::span('⚠', 'text-warning') . ' ' . html_writer::link(
+                        new moodle_url($page, [], 'item-' . $node->competency->id),
+                        shorten_text(self::name($node), 50)
+                    ) . ' ' . html_writer::span(get_string('flag_parent', 'block_mappingtracker'), 'text-muted'));
+                }
                 if ($node->fixes || $node->unusedquestions) {
                     $items .= html_writer::tag('li', html_writer::span('⚠', 'text-warning') . ' ' . html_writer::link(
                         new moodle_url($page, [], 'item-' . $node->competency->id),
                         shorten_text(self::name($node), 50)
                     ) . ' ' . html_writer::span(get_string(
-                        $node->fixes ? (empty($node->fixes[0]->checklist) ? 'flag_notlinkedatquiz' : 'flag_notlinkedatchecklist')
-                            : 'flag_notused',
+                        self::flag($node),
                         'block_mappingtracker'
                     ), 'text-muted'));
                 }
@@ -255,6 +261,22 @@ class display {
             $out .= html_writer::div($unitout, 'block_mappingtracker-unit mb-3');
         }
         return $out;
+    }
+
+    /**
+     * The short flag for an item with questions or checklist items to sort out.
+     *
+     * @param \stdClass $node
+     * @return string String identifier
+     */
+    private static function flag(\stdClass $node): string {
+        if (!$node->fixes) {
+            return 'flag_notused';
+        }
+        if (!empty($node->fixes[0]->parent)) {
+            return 'flag_parentquestions';
+        }
+        return empty($node->fixes[0]->checklist) ? 'flag_notlinkedatquiz' : 'flag_notlinkedatchecklist';
     }
 
     /**
@@ -367,11 +389,104 @@ class display {
      * @return string
      */
     public static function fix_button(int $courseid, \stdClass $node, \stdClass $fix): string {
+        if (!empty($fix->parent)) {
+            return '';
+        }
         $label = $fix->cmid
             ? get_string($node->incourse ? 'fixlinkquiz' : 'fixaddandlink', 'block_mappingtracker', $fix->name)
             : get_string('fixaddtocourse', 'block_mappingtracker');
         $url = new moodle_url('/blocks/mappingtracker/view.php', ['courseid' => $courseid, 'action' => 'fix',
             'competencyid' => $node->competency->id, 'cmid' => $fix->cmid, 'sesskey' => sesskey()]);
         return html_writer::link($url, $label, ['class' => 'btn btn-sm btn-outline-primary mt-1 me-1 mr-1']);
+    }
+
+    /**
+     * Where a flagged parent is mapped, and what to check before removing it.
+     *
+     * @param \stdClass $node
+     * @param \stdClass $checks From {@see parents::checks()}
+     * @return string
+     */
+    public static function parent_places(\stdClass $node, \stdClass $checks): string {
+        $places = '';
+        foreach ($node->parentplaces as $place) {
+            $name = $place->url ? html_writer::link($place->url, $place->name) : $place->name;
+            $places .= html_writer::tag('li', $name . ($place->modtitle === '' ? '' : ' (' . $place->modtitle . ')'));
+        }
+        $html = get_string('parentmapped', 'block_mappingtracker') . html_writer::tag('ul', $places, ['class' => 'mb-0']);
+        if ($checks->learners) {
+            $html .= html_writer::div(
+                get_string('parentlearners', 'block_mappingtracker', $checks->learners),
+                'small text-danger'
+            );
+        }
+        if ($checks->alone) {
+            $html .= html_writer::div(
+                get_string('parentalone', 'block_mappingtracker', implode(', ', $checks->alone)),
+                'small text-danger'
+            );
+        }
+        return $html;
+    }
+
+    /**
+     * Buttons to remove a flagged parent, or keep it on purpose.
+     *
+     * @param \moodle_url $url The mapping page
+     * @param \stdClass $node
+     * @return string
+     */
+    public static function parent_buttons(\moodle_url $url, \stdClass $node): string {
+        return self::action_button($url, 'removeparent', $node, 'parentremove', 'btn btn-sm btn-primary mt-1 me-1 mr-1')
+            . self::action_button($url, 'keepparent', $node, 'parentkeep', 'btn btn-sm btn-outline-secondary mt-1');
+    }
+
+    /**
+     * Where a parent is kept on purpose, who said so and when, with a way back.
+     *
+     * @param \moodle_url $url The mapping page
+     * @param \stdClass $node
+     * @param bool $canfix
+     * @return string
+     */
+    public static function parent_kept(\moodle_url $url, \stdClass $node, bool $canfix): string {
+        if (!$node->parentkept) {
+            return '';
+        }
+        $html = '';
+        foreach ($node->parentkept as $place) {
+            $html .= html_writer::div(get_string('parentkeptby', 'block_mappingtracker', (object) ['place' => $place->name,
+                'by' => $place->by, 'date' => userdate($place->time, get_string('strftimedate', 'langconfig'))]));
+        }
+        if ($canfix) {
+            $html .= self::action_button($url, 'unkeepparent', $node, 'parentunkeep', 'btn btn-sm btn-link p-0');
+        }
+        return html_writer::div($html, 'small text-muted mt-1');
+    }
+
+    /**
+     * A button that does something to an item on the mapping page.
+     *
+     * @param \moodle_url $url The mapping page
+     * @param string $action
+     * @param \stdClass $node
+     * @param string $string The button's label
+     * @param string $class
+     * @return string
+     */
+    private static function action_button(
+        \moodle_url $url,
+        string $action,
+        \stdClass $node,
+        string $string,
+        string $class
+    ): string {
+        $fields = '';
+        foreach (['sesskey' => sesskey(), 'action' => $action, 'competencyid' => $node->competency->id] as $name => $value) {
+            $fields .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => $name, 'value' => $value]);
+        }
+        $fields .= html_writer::tag('button', get_string($string, 'block_mappingtracker')
+            . html_writer::span(': ' . self::name($node), 'sr-only visually-hidden'), ['type' => 'submit', 'class' => $class]);
+        return html_writer::tag('form', $fields, ['method' => 'post', 'action' => $url->out(false), 'class' => 'd-inline']);
     }
 }

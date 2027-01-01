@@ -129,6 +129,7 @@ class coverage {
         $checklists = self::checklist_overview($courseid);
         $confirmations = $DB->get_records(self::CONFIRMED, ['courseid' => $courseid], '', '*');
         $confirmations = array_column(array_values($confirmations), null, 'competencyid');
+        $keptparents = parents::kept($courseid);
 
         foreach ($units as $unitid => $unit) {
             $totals = (object) ['items' => 0, 'met' => 0, 'under' => 0, 'missing' => 0, 'warnings' => 0];
@@ -136,7 +137,6 @@ class coverage {
                 $node->incourse = isset($incourse[$id]);
                 self::add_questions($node, $questions[$id] ?? null, $courseid);
                 self::add_checklists($node, $checklists[$id] ?? [], $courseid);
-                $totals->warnings += count($node->fixes) + $node->unusedquestions;
                 [$node->target, $node->targetsource] = self::target_for($node, $targets);
                 $node->suggested = self::suggested_target($node->competency);
                 $node->activities = [];
@@ -178,6 +178,10 @@ class coverage {
                     $totals->items++;
                     $totals->{$node->status}++;
                 }
+            }
+            parents::flag($unit->nodes, $keptparents);
+            foreach ($unit->nodes as $node) {
+                $totals->warnings += count($node->fixes) + $node->unusedquestions + ($node->parentplaces ? 1 : 0);
             }
             // Parents summarise their children.
             foreach ($unit->nodes as $node) {

@@ -73,4 +73,32 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         provider::delete_data_for_all_users_in_context($system);
         $this->assertFalse($DB->record_exists_select(coverage::TABLE, 'usermodified > 0'));
     }
+
+    /**
+     * Who kept a parent item on purpose.
+     */
+    public function test_kept(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $manager = $this->getDataGenerator()->create_user();
+        $course = $this->getDataGenerator()->create_course();
+        $context = \context_course::instance($course->id);
+        $framework = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_framework();
+        $comp = $this->getDataGenerator()->get_plugin_generator('core_competency')->create_competency(
+            ['competencyframeworkid' => $framework->get('id'), 'shortname' => 'Element 1']
+        );
+        $this->setUser($manager);
+        \block_mappingtracker\local\parents::keep((int) $course->id, (object) ['competency' => $comp->to_record(),
+            'parentplaces' => [(object) ['cmid' => 0]]]);
+
+        $this->assertEquals([$context->id], provider::get_contexts_for_userid((int) $manager->id)->get_contextids());
+        $userlist = new userlist($context, 'block_mappingtracker');
+        provider::get_users_in_context($userlist);
+        $this->assertEquals([$manager->id], $userlist->get_userids());
+        $this->export_context_data_for_user((int) $manager->id, $context, 'block_mappingtracker');
+        $data = writer::with_context($context)->get_data([get_string('pluginname', 'block_mappingtracker')]);
+        $this->assertSame('Element 1', $data->kept[0]['competency']);
+        provider::delete_data_for_user(new approved_contextlist($manager, 'block_mappingtracker', [$context->id]));
+        $this->assertEquals(0, $DB->get_field('block_mappingtracker_keep', 'usermodified', ['courseid' => $course->id]));
+    }
 }

@@ -39,6 +39,8 @@ class provider implements
     private const TABLE = 'block_mappingtracker_target';
     /** Confirmations table. */
     private const CONF = 'block_mappingtracker_conf';
+    /** Parents kept on purpose. */
+    private const KEEP = 'block_mappingtracker_keep';
 
     /**
      * Data stored.
@@ -58,6 +60,10 @@ class provider implements
             'usermodified' => 'privacy:metadata:conf:usermodified',
             'timecreated' => 'privacy:metadata:conf:timecreated',
         ], 'privacy:metadata:conf');
+        $collection->add_database_table(self::KEEP, [
+            'usermodified' => 'privacy:metadata:keep:usermodified',
+            'timecreated' => 'privacy:metadata:keep:timecreated',
+        ], 'privacy:metadata:keep');
         return $collection;
     }
 
@@ -73,11 +79,13 @@ class provider implements
         if ($DB->record_exists(self::TABLE, ['usermodified' => $userid])) {
             $contextlist->add_system_context();
         }
-        $contextlist->add_from_sql(
-            "SELECT ctx.id FROM {context} ctx JOIN {" . self::CONF . "} c ON c.courseid = ctx.instanceid
-              WHERE ctx.contextlevel = :courselevel AND c.usermodified = :userid",
-            ['courselevel' => CONTEXT_COURSE, 'userid' => $userid]
-        );
+        foreach ([self::CONF, self::KEEP] as $table) {
+            $contextlist->add_from_sql(
+                "SELECT ctx.id FROM {context} ctx JOIN {" . $table . "} c ON c.courseid = ctx.instanceid
+                  WHERE ctx.contextlevel = :courselevel AND c.usermodified = :userid",
+                ['courselevel' => CONTEXT_COURSE, 'userid' => $userid]
+            );
+        }
         return $contextlist;
     }
 
@@ -91,11 +99,13 @@ class provider implements
         if ($context->contextlevel == CONTEXT_SYSTEM) {
             $userlist->add_from_sql('usermodified', 'SELECT usermodified FROM {' . self::TABLE . '} WHERE usermodified > 0', []);
         } else if ($context->contextlevel == CONTEXT_COURSE) {
-            $userlist->add_from_sql(
-                'usermodified',
-                'SELECT usermodified FROM {' . self::CONF . '} WHERE courseid = :courseid AND usermodified > 0',
-                ['courseid' => $context->instanceid]
-            );
+            foreach ([self::CONF, self::KEEP] as $table) {
+                $userlist->add_from_sql(
+                    'usermodified',
+                    'SELECT usermodified FROM {' . $table . '} WHERE courseid = :courseid AND usermodified > 0',
+                    ['courseid' => $context->instanceid]
+                );
+            }
         }
     }
 
@@ -119,10 +129,19 @@ class provider implements
                         'timecreated' => transform::datetime($record->timecreated),
                     ];
                 }
-                if ($confirmed) {
+                $kept = [];
+                foreach (
+                    $DB->get_records(self::KEEP, ['courseid' => $context->instanceid, 'usermodified' => $userid], 'id') as $record
+                ) {
+                    $kept[] = [
+                        'competency' => (string) $DB->get_field('competency', 'shortname', ['id' => $record->competencyid]),
+                        'timecreated' => transform::datetime($record->timecreated),
+                    ];
+                }
+                if ($confirmed || $kept) {
                     writer::with_context($context)->export_data(
                         [get_string('pluginname', 'block_mappingtracker')],
-                        (object) ['confirmed' => $confirmed]
+                        (object) array_filter(['confirmed' => $confirmed, 'kept' => $kept])
                     );
                 }
                 continue;
@@ -158,6 +177,7 @@ class provider implements
             $DB->set_field(self::TABLE, 'usermodified', 0);
         } else if ($context->contextlevel == CONTEXT_COURSE) {
             $DB->set_field(self::CONF, 'usermodified', 0, ['courseid' => $context->instanceid]);
+            $DB->set_field(self::KEEP, 'usermodified', 0, ['courseid' => $context->instanceid]);
         }
     }
 
@@ -172,8 +192,10 @@ class provider implements
             if ($context->contextlevel == CONTEXT_SYSTEM) {
                 $DB->set_field(self::TABLE, 'usermodified', 0, ['usermodified' => $contextlist->get_user()->id]);
             } else if ($context->contextlevel == CONTEXT_COURSE) {
-                $DB->set_field(self::CONF, 'usermodified', 0, ['courseid' => $context->instanceid,
-                    'usermodified' => $contextlist->get_user()->id]);
+                foreach ([self::CONF, self::KEEP] as $table) {
+                    $DB->set_field($table, 'usermodified', 0, ['courseid' => $context->instanceid,
+                        'usermodified' => $contextlist->get_user()->id]);
+                }
             }
         }
     }
@@ -195,6 +217,7 @@ class provider implements
         } else if ($context->contextlevel == CONTEXT_COURSE) {
             $params[] = $context->instanceid;
             $DB->set_field_select(self::CONF, 'usermodified', 0, "usermodified $in AND courseid = ?", $params);
+            $DB->set_field_select(self::KEEP, 'usermodified', 0, "usermodified $in AND courseid = ?", $params);
         }
     }
 }
