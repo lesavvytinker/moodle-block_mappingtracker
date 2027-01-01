@@ -22,6 +22,7 @@ namespace block_mappingtracker\local;
  * @package    block_mappingtracker
  * @copyright  2026 Daniel Maloney
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \block_mappingtracker\local\wording
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(wording::class)]
 final class wording_test extends \advanced_testcase {
