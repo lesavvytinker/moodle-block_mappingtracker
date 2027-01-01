@@ -379,8 +379,9 @@ final class coverage_test extends \advanced_testcase {
         $pe1 = $units[$u1]->nodes[$d['pe1']->get('id')];
         $this->assertTrue($pe1->questions[0]->unused);
         $this->assertSame(1, $pe1->unusedquestions);
-        $this->assertSame(2, $units[$u1]->totals->warnings);
-        $this->assertStringContainsString('⚠ 3 to fix', display::block($a, $units));
+        // With element E1, a parent in the course's competencies.
+        $this->assertSame(3, $units[$u1]->totals->warnings);
+        $this->assertStringContainsString('⚠ 4 to fix', display::block($a, $units));
 
         // A competency outside the course's units, and not in the course.
         $outside = coverage::questions_outside_units($a, $units);
@@ -396,7 +397,7 @@ final class coverage_test extends \advanced_testcase {
         $pc11 = $units[$u1]->nodes[$d['pc11']->get('id')];
         $this->assertSame([], $pc11->fixes);
         $this->assertSame(2, $pc11->count, 'The linked quiz now counts, as an activity.');
-        $this->assertSame(1, $units[$u1]->totals->warnings);
+        $this->assertSame(2, $units[$u1]->totals->warnings);
     }
 
     /**
