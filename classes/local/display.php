@@ -153,23 +153,40 @@ class display {
     }
 
     /**
-     * An item's name, without HTML.
+     * An item's title (its short name), escaped, for where space is short.
      *
      * @param \stdClass $node
-     * @param bool $full Where the short name was cut short (it ends in an ellipsis), the full wording from the
-     *     description, if that starts the same way
      * @return string
      */
-    public static function name(\stdClass $node, bool $full = false): string {
-        $name = format_string($node->competency->shortname, true, ['context' => \context_system::instance()]);
-        if ($full && str_ends_with($name, '…')) {
-            $description = trim(html_entity_decode(strip_tags((string) $node->competency->description), ENT_QUOTES));
-            $start = mb_substr($name, 0, -1);
-            if (str_starts_with($description, $start)) {
-                return $description;
-            }
-        }
-        return $name;
+    public static function name(\stdClass $node): string {
+        return format_string($node->competency->shortname, true, ['context' => \context_system::instance()]);
+    }
+
+    /**
+     * The items of a unit in full, from their descriptions, as plain text that isn't escaped. Sub-points don't repeat
+     * their parent, and parents refer to their sub-points.
+     *
+     * @param \stdClass[] $nodes
+     * @return string[] By competency id
+     */
+    public static function wordings(array $nodes): array {
+        return wording::listed(
+            array_map(fn($node) => $node->competency, $nodes),
+            \context_system::instance(),
+            get_string('seesubpoints', 'block_mappingtracker')
+        );
+    }
+
+    /**
+     * An item in full, shown on its own: for a sub-point, its parent's wording goes on a line below.
+     *
+     * @param \stdClass $node
+     * @return string HTML
+     */
+    public static function wording(\stdClass $node): string {
+        $parts = wording::parts($node->competency, \context_system::instance());
+        return s($parts->main)
+            . ($parts->parent === '' ? '' : html_writer::span(s($parts->parent), 'd-block small text-muted'));
     }
 
     /**

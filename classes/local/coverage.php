@@ -496,7 +496,8 @@ class coverage {
             [$str('mapped'), $str('target'), $str('status')]
         );
         $rows = [];
-        foreach ($unit->nodes as $node) {
+        $wordings = display::wordings($unit->nodes);
+        foreach ($unit->nodes as $id => $node) {
             $mapped = [];
             foreach ($node->activities as $activity) {
                 $mapped[$activity->cmid] = true;
@@ -506,7 +507,7 @@ class coverage {
                     $mapped[$activity->cmid] = true;
                 }
             }
-            $row = [$node->competency->idnumber, str_repeat('    ', $node->depth) . display::name($node, true)];
+            $row = [$node->competency->idnumber, str_repeat('    ', $node->depth) . $wordings[$id]];
             foreach (array_keys($activitycolumns) as $cmid) {
                 $row[] = isset($mapped[$cmid]) ? '✓' : '';
             }

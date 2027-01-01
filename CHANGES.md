@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.4 (2027-01-01)
+- **Sub-points don't repeat their parent.** When a sub-point's description gives its parent's wording in brackets, the
+  brackets are left out, as the parent is just above. When a parent's description lists its sub-points, the list becomes
+  "(see sub-points)". If the list isn't exactly the sub-points below it, it stays. Same in the export. Where an item is
+  shown on its own (Things to fix), its parent's wording goes on a line below.
+
+## 0.6.3 (2027-01-01)
+- The Item column shows each item's **full wording, from the competency's description**, on the full mapping page (every
+  table) and in the export. Before, titles cut off with "…" stayed cut off unless the description began in exactly the
+  same way, so "1.2 Navigate…" with the description "PC 1.2: Navigate…" was never completed. If the description doesn't
+  give the item's number, it's added from the title. Items with no description show the title. Units keep their title.
+
 ## 0.6.2 (2026-12-24)
 - A length of time in an item's wording is no longer read as a target: "at least 100 hours of work" gave a target of
   100 activities. The item now gets the default target, unless a manager sets one. "At least 3 occasions" still gives 3.

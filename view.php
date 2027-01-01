@@ -153,14 +153,14 @@ foreach ($allnodes as $node) {
         ) : get_string('fixwhatadd', 'block_mappingtracker');
         $fixrows[] = [html_writer::link(
             new moodle_url($url, [], 'item-' . $node->competency->id),
-            s(display::name($node))
+            display::wording($node)
         ), $what, $canfix ? display::fix_button($courseid, $node, $fix) : ''];
     }
     foreach ($node->questions as $question) {
         if ($question->unused) {
             $fixrows[] = [html_writer::link(
                 new moodle_url($url, [], 'item-' . $node->competency->id),
-                s(display::name($node))
+                display::wording($node)
             ), get_string('fixwhatunused', 'block_mappingtracker', $question->name), ''];
         }
     }
@@ -209,8 +209,9 @@ foreach ($units as $unitid => $unit) {
     $table->attributes['class'] = 'generaltable block_mappingtracker-table';
     $table->head = [get_string('item', 'block_mappingtracker'), get_string('mappedactivities', 'block_mappingtracker'),
         get_string('mapped', 'block_mappingtracker'), get_string('target', 'block_mappingtracker')];
+    $wordings = display::wordings($unit->nodes);
     foreach ($unit->nodes as $id => $node) {
-        $name = html_writer::span(s(display::name($node, true)), $node->children ? 'fw-bold font-weight-bold' : '');
+        $name = html_writer::span(s($wordings[$id]), $node->children ? 'fw-bold font-weight-bold' : '');
         if ($node->children && $node->childtotals->items) {
             $name .= html_writer::div(get_string('childrenmet', 'block_mappingtracker', $node->childtotals), 'small text-muted');
         }
@@ -294,7 +295,7 @@ if ($outside) {
         foreach ($canfix ? $node->fixes : [] as $fix) {
             $buttons .= display::fix_button($courseid, $node, $fix);
         }
-        $row = new html_table_row([s(display::name($node)) . ($node->incourse ? '' : html_writer::div(
+        $row = new html_table_row([display::wording($node) . ($node->incourse ? '' : html_writer::div(
             get_string('notincourse', 'block_mappingtracker'),
             'small text-danger'
         )), display::questions($node) . $buttons]);
