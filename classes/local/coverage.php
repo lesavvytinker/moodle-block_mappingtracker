@@ -127,6 +127,10 @@ class coverage {
         $othercourses = [];
         $questions = self::question_overview($courseid);
         $checklists = self::checklist_overview($courseid);
+        foreach (self::task_overview($courseid) as $id => $assignments) {
+            $checklists[$id] = ($checklists[$id] ?? []) + $assignments;
+        }
+        $withtasks = self::with_tasks($courseid);
         $confirmations = $DB->get_records(self::CONFIRMED, ['courseid' => $courseid], '', '*');
         $confirmations = array_column(array_values($confirmations), null, 'competencyid');
         $keptparents = parents::kept($courseid);
@@ -151,6 +155,8 @@ class coverage {
                             }
                             $activity->sharedwith = array_values(array_diff_key($shared[$cmid] ?? [], [$unitid => 1]));
                             $activity->counted = $activity->visible || $counthidden;
+                            // Linked, but the assignment has tasks and none of them shows this item.
+                            $activity->notask = isset($withtasks[$cmid]) && !isset($checklists[$id][$cmid]);
                             $node->count += (int) $activity->counted;
                             $node->activities[] = $activity;
                         }
@@ -374,7 +380,7 @@ class coverage {
      * competency and checklist: the item labels, and whether the checklist is linked to the competency.
      *
      * @param int $courseid
-     * @return array competencyid => cmid => stdClass {items: string[], linked: bool}
+     * @return array competencyid => cmid => stdClass {items: string[], linked: bool, kind: string}
      */
     public static function checklist_overview(int $courseid): array {
         global $DB;
@@ -392,8 +398,65 @@ class coverage {
         if (!$competencyids) {
             return [];
         }
+        return self::with_links($class::for_matrix($courseid, array_map('intval', $competencyids)), 'checklist');
+    }
+
+    /**
+     * Assignment tasks mapped to competencies in the course (Evidence Reporter 0.88.0's Map tasks to competencies), in
+     * the same form as {@see checklist_overview()}.
+     *
+     * @param int $courseid
+     * @return array competencyid => cmid => stdClass {items: string[], linked: bool, kind: string}
+     */
+    public static function task_overview(int $courseid): array {
+        global $DB;
+        $class = '\\report_evidencereporter\\local\\assignment_tasks';
+        if (!class_exists($class) || !$DB->get_manager()->table_exists($class::TABLE)) {
+            return [];
+        }
+        $competencyids = $DB->get_fieldset_sql(
+            "SELECT DISTINCT m.competencyid
+               FROM {" . $class::MAPS . "} m
+               JOIN {" . $class::TABLE . "} t ON t.id = m.taskid
+               JOIN {course_modules} cm ON cm.id = t.cmid
+              WHERE cm.course = ?",
+            [$courseid]
+        );
+        return self::with_links($class::for_matrix($courseid, array_map('intval', $competencyids)), 'task');
+    }
+
+    /**
+     * The course's assignments that have tasks (Evidence Reporter 0.88.0).
+     *
+     * @param int $courseid
+     * @return array cmid => true
+     */
+    private static function with_tasks(int $courseid): array {
+        global $DB;
+        $class = '\\report_evidencereporter\\local\\assignment_tasks';
+        if (!class_exists($class) || !$DB->get_manager()->table_exists($class::TABLE)) {
+            return [];
+        }
+        return array_fill_keys(array_map('intval', $DB->get_fieldset_sql(
+            "SELECT DISTINCT t.cmid
+               FROM {" . $class::TABLE . "} t
+               JOIN {course_modules} cm ON cm.id = t.cmid
+              WHERE cm.course = ?",
+            [$courseid]
+        )), true);
+    }
+
+    /**
+     * Mapped parts of activities by competency, with whether each activity is linked to it.
+     *
+     * @param array $mapped cmid => competencyid => string[]
+     * @param string $kind 'checklist' (items) or 'task' (assignment tasks)
+     * @return array competencyid => cmid => stdClass {items: string[], linked: bool, kind: string}
+     */
+    private static function with_links(array $mapped, string $kind): array {
+        global $DB;
         $result = [];
-        foreach ($class::for_matrix($courseid, array_map('intval', $competencyids)) as $cmid => $bycomp) {
+        foreach ($mapped as $cmid => $bycomp) {
             $linked = array_flip(array_map('intval', $DB->get_fieldset_select(
                 'competency_modulecomp',
                 'competencyid',
@@ -401,18 +464,19 @@ class coverage {
                 [$cmid]
             )));
             foreach ($bycomp as $competencyid => $items) {
-                $result[$competencyid][$cmid] = (object) ['items' => $items, 'linked' => isset($linked[$competencyid])];
+                $result[$competencyid][$cmid] = (object) ['items' => $items, 'linked' => isset($linked[$competencyid]),
+                    'kind' => $kind];
             }
         }
         return $result;
     }
 
     /**
-     * Give a node the checklists with items mapped to it, and a fix for each checklist that isn't linked to it.
-     * Checklist items never count towards a target; the checklist does once it's linked.
+     * Give a node the checklists with items, and the assignments with tasks, mapped to it, and a fix for each one that
+     * isn't linked to it. Items and tasks never count towards a target; the activity does once it's linked.
      *
      * @param \stdClass $node
-     * @param array $checklists cmid => stdClass From {@see checklist_overview()}
+     * @param array $checklists cmid => stdClass From {@see checklist_overview()} and {@see task_overview()}
      * @param int $courseid
      */
     private static function add_checklists(\stdClass $node, array $checklists, int $courseid): void {
@@ -424,18 +488,19 @@ class coverage {
             }
             $activity->items = $checklist->items;
             $activity->linked = $checklist->linked;
+            $activity->kind = $checklist->kind;
             $node->checklists[] = $activity;
             if (!$checklist->linked) {
                 // Replaces the "add the item to the course" fix, which linking the checklist also does.
                 $node->fixes = array_values(array_filter($node->fixes, fn($f) => $f->cmid));
                 $node->fixes[] = (object) ['cmid' => (int) $cmid, 'name' => $activity->name, 'url' => $activity->url,
-                    'checklist' => true];
+                    'kind' => $checklist->kind];
             }
         }
     }
 
     /**
-     * Fix a flag: add the item to the course's competencies if needed, then to the quiz's.
+     * Fix a flag: add the item to the course's competencies if needed, then to the quiz's, checklist's or assignment's.
      *
      * @param int $courseid
      * @param int $competencyid
@@ -448,6 +513,11 @@ class coverage {
         }
         if ($cmid) {
             $cm = get_coursemodule_from_id('', $cmid, $courseid, false, MUST_EXIST);
+            // An assignment with tasks: Evidence Reporter links it, so PC matrix assignments get the right setting.
+            $class = '\\report_evidencereporter\\local\\assignment_tasks';
+            if ($cm->modname === 'assign' && class_exists($class)) {
+                $class::link($cmid, $competencyid);
+            }
             if (!$DB->record_exists('competency_modulecomp', ['cmid' => $cm->id, 'competencyid' => $competencyid])) {
                 \core_competency\api::add_competency_to_course_module($cm, $competencyid);
             }
@@ -789,16 +859,24 @@ class coverage {
      */
     public static function suggested_note(\stdClass $node): string {
         $parts = [];
+        $things = 0;
+        $detailed = [];
         foreach ($node->checklists as $checklist) {
             $parts[] = $checklist->name . ': ' . implode(', ', $checklist->items);
+            $things += count($checklist->items);
+            $detailed[(int) $checklist->cmid] = true;
         }
-        $activities = array_map(fn($a) => $a->name, array_filter($node->activities, fn($a) => $a->counted));
-        // One activity "gives"; several activities, or several checklist items, "give".
-        $things = $parts ? array_sum(array_map(fn($c) => count($c->items), $node->checklists)) : count($activities);
+        foreach ($node->activities as $activity) {
+            if ($activity->counted && !isset($detailed[(int) $activity->cmid])) {
+                $parts[] = $activity->name;
+                $things++;
+            }
+        }
+        // One activity "gives"; several activities, checklist items or tasks "give".
         $string = $things === 1 ? 'confirmnote_suggestedone' : 'confirmnote_suggested';
         return get_string($string, 'block_mappingtracker', (object) [
             'target' => (int) $node->target,
-            'what' => implode('; ', $parts ?: $activities),
+            'what' => implode('; ', $parts),
         ]);
     }
 

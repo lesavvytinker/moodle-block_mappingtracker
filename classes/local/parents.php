@@ -78,7 +78,7 @@ class parents {
                     self::place($node, $place, $kept[$id][0]);
                 }
             }
-            // Questions and checklist items on a parent: linking the activity to it isn't the way to fix them.
+            // Questions, checklist items and assignment tasks on a parent: linking the activity to it isn't the way to fix them.
             if ($node->fixes && !$node->parentkept) {
                 $node->fixes = [(object) ['cmid' => 0, 'name' => null, 'url' => null, 'parent' => true]];
             }

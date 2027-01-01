@@ -214,7 +214,7 @@ foreach ($units as $unit) {
 foreach ($allnodes as $node) {
     foreach ($node->fixes as $fix) {
         $what = !empty($fix->parent) ? get_string('fixwhatparent', 'block_mappingtracker') : ($fix->cmid ? get_string(
-            (empty($fix->checklist) ? '' : 'checklist_') . ($node->incourse ? 'fixwhatlink' : 'fixwhataddlink'),
+            (empty($fix->kind) ? '' : $fix->kind . '_') . ($node->incourse ? 'fixwhatlink' : 'fixwhataddlink'),
             'block_mappingtracker',
             $fix->name
         ) : get_string('fixwhatadd', 'block_mappingtracker'));

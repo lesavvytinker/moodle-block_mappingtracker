@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0 (2027-01-02)
+- **Assignment tasks.** With Evidence Reporter 0.88.0, an assignment's tasks mapped to an item are listed under it
+  ("Project plan: Task 2"), like quiz questions and checklist items. The assignment counts towards the target, not each
+  task. If the assignment isn't linked to the item, it's flagged *Assignment not linked*, with a button to link it. If it's linked but none
+  of its tasks shows the item, it's marked *No task mapped*.
+- The note suggested when confirming an item names every activity mapped to it. Before, it left out the others when a
+  checklist had items mapped to it.
+
 ## 0.7.0 (2027-01-01)
 - **Parents mapped by mistake are flagged.** Only the lowest points of a unit should be mapped, so an element, or an
   evidence item with sub-points, in the course's competencies or an activity's is listed under *To fix*, in the block

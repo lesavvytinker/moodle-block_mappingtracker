@@ -459,7 +459,7 @@ final class coverage_test extends \advanced_testcase {
         $this->assertSame(['Item 1'], $pc11->checklists[0]->items);
         $this->assertFalse($pc11->checklists[0]->linked);
         $this->assertCount(1, $pc11->fixes);
-        $this->assertTrue($pc11->fixes[0]->checklist);
+        $this->assertSame('checklist', $pc11->fixes[0]->kind);
         $this->assertStringContainsString(
             get_string('flag_notlinkedatchecklist', 'block_mappingtracker'),
             display::block($a, $units)
@@ -472,6 +472,56 @@ final class coverage_test extends \advanced_testcase {
         $pc11 = coverage::for_course($a)[$u1]->nodes[$d['pc11']->get('id')];
         $this->assertSame([], $pc11->fixes);
         $this->assertSame(2, $pc11->count, 'The linked checklist now counts, as an activity.');
+    }
+
+    /**
+     * Assignment tasks mapped to items (with Evidence Reporter's Map tasks to competencies): listed under the item, never
+     * counted on their own, flagged and fixed when the assignment's link is removed, and named in the suggested note.
+     */
+    public function test_assignment_tasks(): void {
+        $class = '\\report_evidencereporter\\local\\assignment_tasks';
+        if (!class_exists($class)) {
+            $this->markTestSkipped('Needs Evidence Reporter 0.88.0.');
+        }
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $d = $this->setup_data();
+        $a = (int) $d['a']->id;
+        $u1 = (int) $d['u1']->get('id');
+        $pc11id = (int) $d['pc11']->get('id');
+        $assign = $this->getDataGenerator()->create_module('assign', ['course' => $a, 'name' => 'Project plan']);
+        $node = fn() => coverage::for_course($a)[$u1]->nodes[$pc11id];
+        $before = $node();
+        $fingerprint = coverage::fingerprint($before);
+        $class::save((int) $assign->cmid, [
+            ['id' => 0, 'name' => 'Listen', 'competencyids' => [$pc11id]],
+            ['id' => 0, 'name' => 'Plan', 'competencyids' => [$pc11id]],
+        ]);
+        $now = $node();
+        $this->assertSame($before->count + 1, $now->count, 'The assignment counts once, not each task.');
+        $this->assertSame(['Task 1', 'Task 2'], $now->checklists[0]->items);
+        $this->assertSame([], $now->fixes);
+        $this->assertNotSame($fingerprint, coverage::fingerprint($now));
+        $this->assertStringContainsString('Project plan: Task 1, Task 2', coverage::suggested_note($now));
+        $this->assertStringContainsString(get_string('taskitems', 'block_mappingtracker'), display::checklists($now));
+        // Linked to another item no task shows: flagged there.
+        \core_competency\api::add_competency_to_course_module($assign->cmid, $d['pe1']->get('id'));
+        $pe1 = coverage::for_course($a)[$u1]->nodes[$d['pe1']->get('id')];
+        $flag = get_string('flag_notask', 'block_mappingtracker');
+        $this->assertStringContainsString($flag, display::activities($pe1->activities));
+        $this->assertStringNotContainsString($flag, display::activities($now->activities));
+
+        \core_competency\api::remove_competency_from_course_module($assign->cmid, $pc11id);
+        $now = $node();
+        $this->assertSame($before->count, $now->count);
+        $this->assertSame('task', $now->fixes[0]->kind);
+        $this->assertStringContainsString(
+            get_string('flag_notlinkedattask', 'block_mappingtracker'),
+            display::block($a, coverage::for_course($a))
+        );
+        coverage::fix($a, $pc11id, (int) $assign->cmid);
+        $this->assertSame([], $node()->fixes);
+        $this->assertSame($before->count + 1, $node()->count);
     }
 
     /**
