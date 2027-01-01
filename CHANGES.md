@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0 (2027-01-01)
+- **Parents mapped by mistake are flagged.** Only the lowest points of a unit should be mapped, so an element, or an
+  evidence item with sub-points, in the course's competencies or an activity's is listed under *To fix*, in the block
+  and across the category. **Remove it** takes it out of everywhere it's listed in the course, in one click; **Keep it:
+  it's on purpose** records who kept it and when. *Remove all* clears several at once.
+- It asks first when learners already have results against the item, or when nothing below it is mapped to an activity,
+  so removing it would lose the mapping. *Remove all* leaves those.
+- The unit itself isn't flagged in the course's competencies, as it's what gets signed off. Parents a manager gave a
+  target aren't flagged either.
+- Questions or checklist items mapped to a parent no longer offer to link the quiz or checklist to it: map them to its
+  lowest points.
+
 ## 0.6.4 (2027-01-01)
 - **Sub-points don't repeat their parent.** When a sub-point's description gives its parent's wording in brackets, the
   brackets are left out, as the parent is just above. When a parent's description lists its sub-points, the list becomes

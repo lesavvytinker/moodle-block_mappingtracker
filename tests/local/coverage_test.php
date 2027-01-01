@@ -110,7 +110,7 @@ final class coverage_test extends \advanced_testcase {
         $this->assertNull($nodes[$d['e1']->get('id')]->target);
         $this->assertEquals((object) ['items' => 2, 'met' => 1], $nodes[$d['e1']->get('id')]->childtotals);
         $this->assertEquals(
-            (object) ['items' => 3, 'met' => 2, 'under' => 0, 'missing' => 1, 'warnings' => 0],
+            (object) ['items' => 3, 'met' => 2, 'under' => 0, 'missing' => 1, 'warnings' => 1],
             $units[$d['u1']->get('id')]->totals
         );
         $this->assertSame([$d['pc12']->get('id')], array_map(

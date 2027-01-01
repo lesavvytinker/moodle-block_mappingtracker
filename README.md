@@ -62,6 +62,23 @@ Questions mapped to competencies outside the course's units are listed in their 
 top. People who can manage course competencies get a button for each: *Link Quiz to this item*, or *Add to course and
 to Quiz* when the item isn't one of the course's competencies yet.
 
+## Parents mapped by mistake
+
+Only the lowest points should be mapped: criteria, and evidence items or their sub-points. Parents, such as elements,
+summarise what's below them. So a parent in the course's competencies, or in an activity's, is listed under *To fix*:
+
+- **Remove it** takes it out of every place listed, in one click. *Remove all* does the same for all of them.
+- **Keep it: it's on purpose** stops flagging it there, and shows who kept it and when. *Flag it again* undoes that. If
+  it's later mapped to another activity, that's flagged.
+
+It asks before removing one when learners already have results against it, or when nothing below it is mapped to the same
+activity: map the lowest points there first. *Remove all* leaves those for you to check.
+
+The unit itself belongs in the course's competencies, as it's what gets signed off, so it's only flagged in activities. A
+parent a manager has given a target isn't flagged. If a framework has a single top item with three or more levels below
+it, it's read as a whole qualification, and the items just below the top count as units. People who can manage course competencies see the buttons. Only the
+course you're in changes: other courses have their own mapping page.
+
 ## Across a category
 
 *Mapping tracker* in a category's menu (capability `block/mappingtracker:viewcategory`, Manager by default, at

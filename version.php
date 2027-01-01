@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'block_mappingtracker';
-$plugin->version   = 2027010101;
+$plugin->version   = 2027010102;
 $plugin->requires  = 2024100700; // Moodle 4.5.
 $plugin->supported = [405, 502];
 $plugin->maturity  = MATURITY_ALPHA;
-$plugin->release   = '0.6.4';
+$plugin->release   = '0.7.0';

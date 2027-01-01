@@ -26,6 +26,7 @@ require(__DIR__ . '/../../config.php');
 
 use block_mappingtracker\local\coverage;
 use block_mappingtracker\local\display;
+use block_mappingtracker\local\parents;
 
 $courseid = required_param('courseid', PARAM_INT);
 $action = optional_param('action', '', PARAM_ALPHA);
@@ -95,6 +96,61 @@ if (in_array($action, ['confirm', 'unconfirm'], true) && $canconfirm && confirm_
     );
 }
 
+if (in_array($action, ['removeparent', 'removeparents', 'keepparent', 'unkeepparent'], true) && $canfix && confirm_sesskey()) {
+    $competencyid = $action === 'removeparents' ? 0 : required_param('competencyid', PARAM_INT);
+    $message = get_string('parentnothing', 'block_mappingtracker');
+    $removed = [];
+    if ($action === 'unkeepparent') {
+        parents::unkeep($courseid, $competencyid);
+        $message = get_string('parentunkept', 'block_mappingtracker');
+    }
+    foreach ($action === 'unkeepparent' ? [] : coverage::units_as_viewed($courseid) as $unit) {
+        foreach ($unit->nodes as $id => $node) {
+            if (!$node->parentplaces || ($competencyid && $competencyid !== $id)) {
+                continue;
+            }
+            if ($action === 'keepparent') {
+                parents::keep($courseid, $node);
+                $message = get_string('parentkept', 'block_mappingtracker');
+                continue;
+            }
+            $checks = parents::checks($courseid, $node, $unit->nodes);
+            if (!$checks->safe) {
+                if (!$competencyid) {
+                    // Removing them all leaves the ones with something to check.
+                    continue;
+                }
+                if (!optional_param('confirmed', 0, PARAM_BOOL)) {
+                    echo $OUTPUT->header();
+                    echo $OUTPUT->confirm(
+                        html_writer::tag('p', html_writer::tag('strong', display::wording($node)))
+                            . display::parent_places($node, $checks)
+                            . html_writer::tag('p', get_string('parentconfirm', 'block_mappingtracker'), ['class' => 'mt-2']),
+                        new moodle_url($url, ['action' => 'removeparent', 'competencyid' => $id, 'confirmed' => 1,
+                            'sesskey' => sesskey()]),
+                        // Not to the item's row: this page has the same address, so the browser wouldn't load it.
+                        $url
+                    );
+                    echo $OUTPUT->footer();
+                    die;
+                }
+            }
+            $places = implode(', ', array_map(fn($place) => $place->name, $node->parentplaces));
+            parents::remove($courseid, $node);
+            $removed[] = display::name($node) . ' (' . $places . ')';
+        }
+    }
+    if ($removed) {
+        $message = get_string('parentremoved', 'block_mappingtracker') . html_writer::alist($removed, ['class' => 'mb-0']);
+    }
+    redirect(
+        $competencyid ? new moodle_url($url, [], 'item-' . $competencyid) : $url,
+        $message,
+        null,
+        \core\output\notification::NOTIFY_SUCCESS
+    );
+}
+
 $config = coverage::block_config($courseid);
 $countcourses = coverage::counted_courses($courseid, $config);
 $searchcategories = coverage::search_categories($courseid, $config);
@@ -140,17 +196,28 @@ if ($countcourses) {
 // Everything to fix, at the top.
 $outside = coverage::questions_outside_units($courseid, $units);
 $fixrows = [];
+$parentrows = [];
+$parentchecks = [];
+$safeparents = 0;
 $allnodes = array_values($outside);
 foreach ($units as $unit) {
     $allnodes = array_merge($allnodes, array_values($unit->nodes));
+    foreach ($unit->nodes as $id => $node) {
+        if ($node->parentplaces) {
+            $parentchecks[$id] = parents::checks($courseid, $node, $unit->nodes);
+            $safeparents += (int) $parentchecks[$id]->safe;
+            $parentrows[] = [html_writer::link(new moodle_url($url, [], 'item-' . $id), display::wording($node)),
+                display::parent_places($node, $parentchecks[$id]), $canfix ? display::parent_buttons($url, $node) : ''];
+        }
+    }
 }
 foreach ($allnodes as $node) {
     foreach ($node->fixes as $fix) {
-        $what = $fix->cmid ? get_string(
+        $what = !empty($fix->parent) ? get_string('fixwhatparent', 'block_mappingtracker') : ($fix->cmid ? get_string(
             (empty($fix->checklist) ? '' : 'checklist_') . ($node->incourse ? 'fixwhatlink' : 'fixwhataddlink'),
             'block_mappingtracker',
             $fix->name
-        ) : get_string('fixwhatadd', 'block_mappingtracker');
+        ) : get_string('fixwhatadd', 'block_mappingtracker'));
         $fixrows[] = [html_writer::link(
             new moodle_url($url, [], 'item-' . $node->competency->id),
             display::wording($node)
@@ -165,14 +232,31 @@ foreach ($allnodes as $node) {
         }
     }
 }
-if ($fixrows) {
+if ($fixrows || $parentrows) {
     echo html_writer::start_div('alert alert-warning', ['id' => 'fixes']);
-    echo $OUTPUT->heading(get_string('warningsheader', 'block_mappingtracker', count($fixrows)), 4);
-    echo html_writer::tag('p', get_string('fixesintro', 'block_mappingtracker'), ['class' => 'small']);
+    echo $OUTPUT->heading(get_string('warningsheader', 'block_mappingtracker', count($fixrows) + count($parentrows)), 4);
+    if ($parentrows) {
+        echo html_writer::tag('p', get_string('parentsintro', 'block_mappingtracker'), ['class' => 'small']);
+        if ($canfix && $safeparents > 1) {
+            $fields = '';
+            foreach (['sesskey' => sesskey(), 'action' => 'removeparents'] as $name => $value) {
+                $fields .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => $name, 'value' => $value]);
+            }
+            $fields .= html_writer::tag(
+                'button',
+                get_string('parentremoveall', 'block_mappingtracker', $safeparents),
+                ['type' => 'submit', 'class' => 'btn btn-sm btn-primary mb-2']
+            );
+            echo html_writer::tag('form', $fields, ['method' => 'post', 'action' => $url->out(false)]);
+        }
+    }
+    if ($fixrows) {
+        echo html_writer::tag('p', get_string('fixesintro', 'block_mappingtracker'), ['class' => 'small']);
+    }
     $fixtable = new html_table();
     $fixtable->attributes['class'] = 'generaltable mb-0';
     $fixtable->head = [get_string('item', 'block_mappingtracker'), get_string('fixwhat', 'block_mappingtracker'), ''];
-    $fixtable->data = $fixrows;
+    $fixtable->data = array_merge($parentrows, $fixrows);
     echo html_writer::table($fixtable);
     echo html_writer::end_div();
 }
@@ -224,6 +308,13 @@ foreach ($units as $unitid => $unit) {
             $name .= html_writer::div(get_string('questionsonly', 'block_mappingtracker'), 'small text-danger');
         }
         $mapped = display::activities($node->activities);
+        if ($node->parentplaces) {
+            $mapped .= html_writer::div(
+                display::parent_places($node, $parentchecks[$id]) . ($canfix ? display::parent_buttons($url, $node) : ''),
+                'alert alert-warning p-2 mt-1 mb-0 small'
+            );
+        }
+        $mapped .= display::parent_kept($url, $node, $canfix);
         foreach ($node->elsewhere as $other) {
             $mapped .= html_writer::div(get_string(
                 $other->counted ? 'alsomappedcounted' : 'alsomapped',
