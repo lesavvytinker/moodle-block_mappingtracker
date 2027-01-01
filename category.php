@@ -139,7 +139,10 @@ foreach ($data->courses as $courseid => $c) {
                 format_string($c->course->fullname)
             );
             if (!$c->course->visible) {
-                $coursecell .= ' ' . html_writer::span(get_string('hidden', 'block_mappingtracker'), 'badge bg-secondary text-white');
+                $coursecell .= ' ' . html_writer::span(
+                    get_string('hidden', 'block_mappingtracker'),
+                    'badge bg-secondary text-white'
+                );
             }
             if ($c->outsidewarnings) {
                 $coursecell .= html_writer::div($str('outsidewarnings', $c->outsidewarnings), 'small text-warning');

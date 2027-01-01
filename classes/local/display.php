@@ -143,7 +143,7 @@ class display {
             return '';
         }
         $segments = '';
-        foreach ([coverage::MET => 'bg-success text-white', coverage::UNDER => 'bg-warning', coverage::MISSING => 'bg-danger'] as $s => $c) {
+        foreach ([coverage::MET => 'bg-success', coverage::UNDER => 'bg-warning', coverage::MISSING => 'bg-danger'] as $s => $c) {
             if ($t->$s) {
                 $segments .= html_writer::div('', 'progress-bar ' . $c, ['style' => 'width: ' .
                     round(100 * $t->$s / $t->items, 2) . '%', 'role' => 'presentation']);
