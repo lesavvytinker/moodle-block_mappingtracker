@@ -16,6 +16,7 @@ It is the first half of the evidence story: Mapping tracker checks the design; E
   - **Shared with…** on activities that also count for another unit (clustered delivery)
   - **Also mapped in…**: the same item mapped in other courses (an RPL course, a course delivering the rest of a split
     unit), shown but not counted unless you choose that course
+  - its full wording (see *Where the wording comes from*)
   - its count against its target ("1 of 2"), and where the target came from
   - a warning when an item hasn't been added to the course's competencies, so nothing can be mapped to it yet
 - **Mapping matrix export** per unit (CSV, Excel, ODS, HTML, PDF, JSON): items down the side, activities across the
@@ -23,6 +24,24 @@ It is the first half of the evidence story: Mapping tracker checks the design; E
   course itself.
 
 Moodle links competencies to whole activities, so one instance of mapping is one activity linked to the item.
+
+## Where the wording comes from
+
+The **Item** column, on the page and in the export, shows the competency's **description**, not its title (Moodle's
+*Short name*), because long titles are often cut off with "…". So when you build a framework:
+
+- Put the full wording in the description, and keep the title the same apart from being cut off if it's too long.
+  For example, title "1.2 Navigate child protection systems and the roles…", description "1.2 Navigate child protection
+  systems and the roles and responsibilities of key agencies to undertake work tasks."
+- If the description leaves out the number at the start of the title ("1.2", "PE1"), it's added.
+- With no description, the title is shown. Units (the top level) keep their title unless it's cut off.
+
+- A sub-point's description can give its parent's wording in brackets at the end, such as "KE3.1: mental health (issues
+  affecting client groups, including)". The brackets are left out, as the parent is just above. If a parent's
+  description lists its sub-points, the list becomes "(see sub-points)". If the list doesn't match them exactly, it
+  stays, so nothing is lost.
+
+The block on the course page, where space is short, lists gaps by title.
 
 ## Mapped questions
 

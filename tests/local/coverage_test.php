@@ -44,7 +44,7 @@ final class coverage_test extends \advanced_testcase {
         $cgen = $gen->get_plugin_generator('core_competency');
         $framework = $cgen->create_framework();
         $fwid = $framework->get('id');
-        $c = fn(array $r) => $cgen->create_competency($r + ['competencyframeworkid' => $fwid]);
+        $c = fn(array $r) => $cgen->create_competency($r + ['competencyframeworkid' => $fwid, 'description' => '']);
         $u1 = $c(['shortname' => 'U1 Layouts', 'idnumber' => 'U1']);
         $e1 = $c(['shortname' => '1 Analyse', 'idnumber' => 'U1.E1', 'parentid' => $u1->get('id')]);
         $pc11 = $c(['shortname' => '1.1 Confirm', 'idnumber' => 'U1.PC1.1', 'parentid' => $e1->get('id')]);
@@ -215,7 +215,9 @@ final class coverage_test extends \advanced_testcase {
             'B: Portfolio (Assignment) (not counted)', 'Mapped', 'Target', 'Status'], $columns);
         $this->assertSame(['U1.PC1.1', '        1.1 Confirm', '✓', '', '', 1, 1, 'Target met'], $rows[2]);
         $this->assertSame(['U1.PC1.2', '        1.2 Evaluate', '', '', '✓', 0, 1, 'Not mapped'], $rows[3]);
-        $this->assertSame(['U1.PE1', '    PE1 Produce layouts', '✓', '✓', '', 2, 2, 'Target met'], $rows[4]);
+        // The full wording from the description, with the title's number.
+        $this->assertSame(['U1.PE1', '    PE1 Produce and edit at least two layouts', '✓', '✓', '', 2, 2,
+            'Target met'], $rows[4]);
     }
 
     /**
