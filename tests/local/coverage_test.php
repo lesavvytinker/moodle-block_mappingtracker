@@ -503,7 +503,7 @@ final class coverage_test extends \advanced_testcase {
         $this->assertSame([], $now->fixes);
         $this->assertNotSame($fingerprint, coverage::fingerprint($now));
         $this->assertStringContainsString('Project plan: Task 1, Task 2', coverage::suggested_note($now));
-        $this->assertStringContainsString(get_string('taskitems', 'block_mappingtracker'), display::checklists($now));
+        $this->assertStringContainsString('Project plan (Assignment): Task 1, Task 2', strip_tags(display::mapped_here($now)));
         // Linked to another item no task shows: flagged there.
         \core_competency\api::add_competency_to_course_module($assign->cmid, $d['pe1']->get('id'));
         $pe1 = coverage::for_course($a)[$u1]->nodes[$d['pe1']->get('id')];
@@ -515,6 +515,8 @@ final class coverage_test extends \advanced_testcase {
         $now = $node();
         $this->assertSame($before->count, $now->count);
         $this->assertSame('task', $now->fixes[0]->kind);
+        $flag = get_string('flag_notlinkedattask', 'block_mappingtracker');
+        $this->assertStringContainsString("Task 1, Task 2 {$flag}", strip_tags(display::mapped_here($now)));
         $this->assertStringContainsString(
             get_string('flag_notlinkedattask', 'block_mappingtracker'),
             display::block($a, coverage::for_course($a))

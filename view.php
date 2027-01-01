@@ -307,7 +307,13 @@ foreach ($units as $unitid => $unit) {
         if (!$node->count && $node->questions && !$node->children) {
             $name .= html_writer::div(get_string('questionsonly', 'block_mappingtracker'), 'small text-danger');
         }
-        $mapped = display::activities($node->activities);
+        // This course first: what's mapped, what shows it, and anything to sort out.
+        $here = display::mapped_here($node);
+        $elsewhere = display::mapped_elsewhere($node);
+        $mapped = $here . display::questions($node);
+        if ($mapped === '' && $elsewhere !== '') {
+            $mapped = html_writer::div(get_string('mappednothere', 'block_mappingtracker'), 'text-muted');
+        }
         if ($node->parentplaces) {
             $mapped .= html_writer::div(
                 display::parent_places($node, $parentchecks[$id]) . ($canfix ? display::parent_buttons($url, $node) : ''),
@@ -315,19 +321,20 @@ foreach ($units as $unitid => $unit) {
             );
         }
         $mapped .= display::parent_kept($url, $node, $canfix);
-        foreach ($node->elsewhere as $other) {
-            $mapped .= html_writer::div(get_string(
-                $other->counted ? 'alsomappedcounted' : 'alsomapped',
-                'block_mappingtracker',
-                html_writer::link(new moodle_url('/course/view.php', ['id' => $other->course->id]), $other->course->fullname)
-            ) .
-                display::activities($other->activities, $other->counted), 'small text-muted mt-1 block_mappingtracker-elsewhere');
-        }
-        $mapped .= display::questions($node) . display::checklists($node);
         if ($canfix) {
             foreach ($node->fixes as $fix) {
                 $mapped .= display::fix_button($courseid, $node, $fix);
             }
+        }
+        if ($mapped !== '') {
+            $mapped = html_writer::div(get_string('mappedhere', 'block_mappingtracker'), 'fw-bold font-weight-bold') . $mapped;
+        }
+        // Then other courses.
+        if ($elsewhere !== '') {
+            $mapped .= html_writer::div(
+                html_writer::div(get_string('mappedelsewhere', 'block_mappingtracker'), 'fw-bold font-weight-bold') . $elsewhere,
+                'block_mappingtracker-elsewhere small'
+            );
         }
 
         $target = $node->target === null ? '' : (string) $node->target;

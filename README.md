@@ -14,7 +14,7 @@ It is the first half of the evidence story: Mapping tracker checks the design; E
 - **Full mapping** (*Open full mapping*): every item of every unit as a tree, with:
   - the activities mapped to it, as links; hidden activities are labelled
   - **Shared with…** on activities that also count for another unit (clustered delivery)
-  - **Also mapped in…**: the same item mapped in other courses (an RPL course, a course delivering the rest of a split
+  - **In other courses**, below *In this course*: the same item mapped in other courses (an RPL course, a course delivering the rest of a split
     unit), shown but not counted unless you choose that course
   - its full wording (see *Where the wording comes from*)
   - its count against its target ("1 of 2"), and where the target came from

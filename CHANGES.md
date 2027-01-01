@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1 (2027-01-02)
+- **Mapped activities are easier to read.** On the full mapping page, each item lists what's mapped *In this course* first,
+  then, after a gap, *In other courses*, all as dot points. Checklist items and assignment tasks are shown beside their
+  activity ("Project plan (Assignment): Task 2") instead of in a list of their own.
+- White text on green, red and grey badges, so they're readable on Moodle 4.5.
+
 ## 0.8.0 (2027-01-02)
 - **Assignment tasks.** With Evidence Reporter 0.88.0, an assignment's tasks mapped to an item are listed under it
   ("Project plan: Task 2"), like quiz questions and checklist items. The assignment counts towards the target, not each
