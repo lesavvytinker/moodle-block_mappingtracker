@@ -38,9 +38,9 @@ class display {
      */
     public static function badge(\stdClass $node): string {
         $classes = [
-            coverage::MET => 'bg-success',
+            coverage::MET => 'bg-success text-white',
             coverage::UNDER => 'bg-warning text-dark',
-            coverage::MISSING => 'bg-danger',
+            coverage::MISSING => 'bg-danger text-white',
             coverage::NOTARGET => 'bg-light text-dark border',
         ];
         $text = $node->status === coverage::NOTARGET ? (string) $node->count
@@ -264,7 +264,7 @@ class display {
     }
 
     /**
-     * The short flag for an item with questions or checklist items to sort out.
+     * The short flag for an item with questions, checklist items or assignment tasks to sort out.
      *
      * @param \stdClass $node
      * @return string String identifier
@@ -276,7 +276,7 @@ class display {
         if (!empty($node->fixes[0]->parent)) {
             return 'flag_parentquestions';
         }
-        return empty($node->fixes[0]->checklist) ? 'flag_notlinkedatquiz' : 'flag_notlinkedatchecklist';
+        return 'flag_notlinkedat' . ($node->fixes[0]->kind ?? 'quiz');
     }
 
     /**
@@ -284,15 +284,26 @@ class display {
      *
      * @param \stdClass[] $activities
      * @param bool $showcounted Mark which count (for other courses)
+     * @param \stdClass[] $parts cmid => what in the activity shows the item: items string[], linked bool, kind string
      * @return string
      */
-    public static function activities(array $activities, bool $showcounted = false): string {
+    public static function activities(array $activities, bool $showcounted = false, array $parts = []): string {
         $items = '';
         foreach ($activities as $activity) {
             $name = $activity->url ? html_writer::link($activity->url, $activity->name) : s($activity->name);
             $extra = html_writer::span(' (' . $activity->modtitle . ')', 'text-muted');
+            $part = $parts[(int) $activity->cmid] ?? null;
+            if ($part) {
+                $extra .= ': ' . s(implode(', ', $part->items));
+                if (!$part->linked) {
+                    $extra .= ' ' . html_writer::span(
+                        get_string('flag_notlinkedat' . $part->kind, 'block_mappingtracker'),
+                        'badge bg-danger text-white'
+                    );
+                }
+            }
             if (!$activity->visible) {
-                $extra .= ' ' . html_writer::span(get_string('hidden', 'block_mappingtracker'), 'badge bg-secondary');
+                $extra .= ' ' . html_writer::span(get_string('hidden', 'block_mappingtracker'), 'badge bg-secondary text-white');
             }
             if (!empty($activity->sharedwith)) {
                 $extra .= ' ' . html_writer::span(get_string(
@@ -304,35 +315,54 @@ class display {
             if ($showcounted && !$activity->counted) {
                 $extra .= ' ' . html_writer::span(get_string('notcounted', 'block_mappingtracker'), 'text-muted');
             }
+            if (!empty($activity->notask)) {
+                $extra .= ' ' . html_writer::link(
+                    new moodle_url('/report/evidencereporter/taskmap.php', ['cmid' => $activity->cmid]),
+                    get_string('flag_notask', 'block_mappingtracker'),
+                    ['class' => 'badge bg-warning text-dark']
+                );
+            }
             $items .= html_writer::tag('li', $name . $extra);
         }
-        return $items ? html_writer::tag('ul', $items, ['class' => 'list-unstyled mb-0']) : '';
+        return $items ? html_writer::tag('ul', $items, ['class' => 'block_mappingtracker-list']) : '';
     }
 
     /**
-     * The checklist items mapped to an item (Evidence Reporter): supporting evidence, never counted on their own.
+     * Where an item is mapped in this course: each activity linked to it, with the checklist items or tasks that show it;
+     * then any with items or tasks mapped to it that aren't linked.
      *
      * @param \stdClass $node
-     * @return string
+     * @return string A list, '' when there are none
      */
-    public static function checklists(\stdClass $node): string {
-        if (empty($node->checklists)) {
-            return '';
-        }
-        $items = '';
+    public static function mapped_here(\stdClass $node): string {
+        $activities = $node->activities;
+        $linked = array_flip(array_map(fn($a) => (int) $a->cmid, $activities));
+        $parts = [];
         foreach ($node->checklists as $checklist) {
-            $label = $checklist->url ? html_writer::link($checklist->url, $checklist->name) : s($checklist->name);
-            $label .= ': ' . s(implode(', ', $checklist->items));
-            if (!$checklist->linked) {
-                $label .= ' ' . html_writer::span(
-                    get_string('flag_notlinkedatchecklist', 'block_mappingtracker'),
-                    'badge bg-danger'
-                );
+            $parts[(int) $checklist->cmid] = $checklist;
+            if (!isset($linked[(int) $checklist->cmid])) {
+                $activities[] = $checklist;
             }
-            $items .= html_writer::tag('li', $label);
         }
-        return html_writer::div(get_string('checklistitems', 'block_mappingtracker'), 'small text-muted mt-1')
-            . html_writer::tag('ul', $items, ['class' => 'list-unstyled small mb-0']);
+        return self::activities($activities, false, $parts);
+    }
+
+    /**
+     * Where an item is mapped in other courses, each course with its activities below it.
+     *
+     * @param \stdClass $node
+     * @return string A list, '' when there are none
+     */
+    public static function mapped_elsewhere(\stdClass $node): string {
+        $items = '';
+        foreach ($node->elsewhere as $other) {
+            $items .= html_writer::tag('li', get_string(
+                $other->counted ? 'mappedcoursecounted' : 'mappedcourse',
+                'block_mappingtracker',
+                html_writer::link(new moodle_url('/course/view.php', ['id' => $other->course->id]), $other->course->fullname)
+            ) . self::activities($other->activities, $other->counted));
+        }
+        return $items ? html_writer::tag('ul', $items, ['class' => 'block_mappingtracker-list']) : '';
     }
 
     /**
@@ -355,7 +385,7 @@ class display {
                 if (!$quiz->linked) {
                     $label .= ' ' . html_writer::span(
                         get_string('flag_notlinkedatquiz', 'block_mappingtracker'),
-                        'badge bg-danger'
+                        'badge bg-danger text-white'
                     );
                 }
                 $extra[] = $label;
@@ -371,13 +401,12 @@ class display {
                     ['title' => get_string('flag_random_help', 'block_mappingtracker')]
                 );
             }
-            $items .= html_writer::tag('li', '❓ ' . $name . $flags . ($extra ? html_writer::div(
-                get_string('usedin', 'block_mappingtracker', implode(', ', $extra)),
-                'ms-3 ml-3'
+            $items .= html_writer::tag('li', $name . $flags . ($extra ? html_writer::div(
+                get_string('usedin', 'block_mappingtracker', implode(', ', $extra))
             ) : ''));
         }
         return html_writer::div(get_string('questionsheading', 'block_mappingtracker'), 'small text-muted mt-1') .
-            html_writer::tag('ul', $items, ['class' => 'list-unstyled small mb-0 block_mappingtracker-questions']);
+            html_writer::tag('ul', $items, ['class' => 'block_mappingtracker-list']);
     }
 
     /**
