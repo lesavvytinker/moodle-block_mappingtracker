@@ -31,6 +31,24 @@ class display {
     public const BLOCK_GAPS = 5;
 
     /**
+     * Download a table. A PDF has the organisation's header, footer and page numbers on every page when Evidence Reporter
+     * 0.89.0 or later is installed, as they're in its settings.
+     *
+     * @param string $filename Without an extension
+     * @param string $format
+     * @param string[] $columns Headings
+     * @param iterable $rows
+     */
+    public static function download(string $filename, string $format, array $columns, iterable $rows): void {
+        $class = '\\report_evidencereporter\\local\\pdf_document';
+        if (class_exists($class)) {
+            $class::download_data($filename, $format, $columns, $rows);
+        } else {
+            \core\dataformat::download_data($filename, $format, $columns, $rows);
+        }
+    }
+
+    /**
      * A status badge: "1 of 2".
      *
      * @param \stdClass $node
