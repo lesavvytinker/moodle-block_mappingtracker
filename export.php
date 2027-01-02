@@ -49,4 +49,4 @@ $filename = clean_filename(get_string('matrixfilename', 'block_mappingtracker', 
     'unit' => $units[$unitid]->competency->idnumber ?: $units[$unitid]->competency->shortname,
     'course' => $course->shortname,
 ]));
-\core\dataformat::download_data($filename, $dataformat, $columns, new ArrayIterator($rows));
+display::download($filename, $dataformat, $columns, new ArrayIterator($rows));

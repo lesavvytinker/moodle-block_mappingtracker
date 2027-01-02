@@ -63,7 +63,7 @@ if ($dataformat) {
         $rows[] = [$str('combined'), format_string($unit->competency->shortname), $unit->totals->met, $unit->totals->items,
             $unit->totals->under, $unit->totals->missing, $unit->totals->warnings];
     }
-    \core\dataformat::download_data(
+    display::download(
         clean_filename($str('categoryfilename', $category->get_formatted_name())),
         $dataformat,
         $columns,

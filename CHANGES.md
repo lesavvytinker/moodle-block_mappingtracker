@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2 (2027-01-02)
+- Mappings downloaded as a PDF have your organisation's logo, header, footer and page numbers on every page, from Evidence
+  Reporter's branding settings (needs Evidence Reporter 0.89.0 or later; without it they look as before).
+
 ## 0.8.1 (2027-01-02)
 - **Mapped activities are easier to read.** On the full mapping page, each item lists what's mapped *In this course* first,
   then, after a gap, *In other courses*, all as dot points. Checklist items and assignment tasks are shown beside their
