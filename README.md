@@ -14,13 +14,16 @@ It is the first half of the evidence story: Mapping tracker checks the design; E
 - **Full mapping** (*Open full mapping*): every item of every unit as a tree, with:
   - the activities mapped to it, as links; hidden activities are labelled
   - **Shared with…** on activities that also count for another unit (clustered delivery)
-  - **In other courses**, below *In this course*: the same item mapped in other courses (an RPL course, a course delivering the rest of a split
-    unit), shown but not counted unless you choose that course
+  - the assignment tasks or checklist items that show it, beside their activity (mapped in Evidence Reporter). However
+    many there are, the activity counts once
+  - **In other courses**, below *In this course*: the same item mapped in other courses (an RPL course, a course
+    delivering the rest of a split unit), shown but not counted unless you choose that course
   - its full wording (see *Where the wording comes from*)
   - its count against its target ("1 of 2"), and where the target came from
   - a warning when an item hasn't been added to the course's competencies, so nothing can be mapped to it yet
 - **Mapping matrix export** per unit (CSV, Excel, ODS, HTML, PDF, JSON): items down the side, activities across the
-  top, with counts, targets and status. The mapping document auditors and validators ask for, generated from the
+  top, with counts, targets and status. With Evidence Reporter 0.89.0 or later, the PDF has your organisation's logo,
+  header, footer and page numbers on every page, from its branding settings. The mapping document auditors and validators ask for, generated from the
   course itself.
 
 Moodle links competencies to whole activities, so one instance of mapping is one activity linked to the item.
